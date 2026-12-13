@@ -165,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build-xrnx.ps1
 luajit tests/preview.lua
 ```
 
-The development install creates a git-ignored `dev.flag` file that enables `_AUTO_RELOAD_DEBUG`; it is never included in the archive. For editor support, clone the official API definitions into `.cache/renoise-definitions` (`git clone https://github.com/renoise/definitions .cache/renoise-definitions`); `.luarc.json` points LuaLS to them.
+After a Renoise update, run `scripts/install-dev.ps1` again: Renoise copies installed tools into its new version folder, and that copy no longer follows the project. The development install creates a git-ignored `dev.flag` file that enables `_AUTO_RELOAD_DEBUG`; it is never included in the archive. For editor support, clone the official API definitions into `.cache/renoise-definitions` (`git clone https://github.com/renoise/definitions .cache/renoise-definitions`); `.luarc.json` points LuaLS to them.
 
 Releases: publishing a GitHub release runs `.github/workflows/release.yml`, which runs the tests, converts the tag to the numeric manifest Version (`v1.2.0` becomes `1.0200`), builds the archive and attaches it with its checksum. The workflow can also be started by hand (Actions tab, *Release*, *Run workflow*); the archive is then kept as a workflow artifact.
 
