@@ -15,7 +15,7 @@ L.ZOOM_STEP = 0.25
 
 -- Window size presets (dialog content size in Renoise view units).
 L.PRESETS = {
-  { name = "Compact", width = 1220, height = 420 },   -- fits 1280 x 720
+  { name = "Compact", width = 1236, height = 420 },   -- fits 1280 x 720
   { name = "Wide", width = 1800, height = 520 },      -- fits 1920 x 1080 (default)
   { name = "Ultrawide", width = 3300, height = 640 }, -- uses 3440 x 1440
 }
@@ -30,7 +30,7 @@ L.MAX_H = 2400
 -- follow groups also hold a checkbox whose width is the scaled control height.
 L.TOOLBAR = {
   { id = "mode", width = 150 },
-  { id = "range", width = 142 },     -- From, To, Song (or N in neighbors mode)
+  { id = "range", width = 170 },     -- From, To (60 each), Song (or N in neighbors mode)
   { id = "tool", width = 196 },
   { id = "snap", width = 94, checkbox = true }, -- "Snap" text 30 + grid popup 64
   { id = "interp", width = 136 },

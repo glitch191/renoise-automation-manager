@@ -235,12 +235,12 @@ function App:build()
     notifier = function(v) self:set_mode(v) end,
   }
   views.range_from = vb:valuebox {
-    min = 0, max = 0, value = 0, width = 48, height = ch,
+    min = 0, max = 0, value = 0, width = 60, height = ch,
     tooltip = "First sequence position of the range",
     notifier = function(v) self:set_range(v + 1, nil) end,
   }
   views.range_to = vb:valuebox {
-    min = 0, max = 0, value = 0, width = 48, height = ch,
+    min = 0, max = 0, value = 0, width = 60, height = ch,
     tooltip = "Last sequence position of the range",
     notifier = function(v) self:set_range(nil, v + 1) end,
   }
