@@ -3,6 +3,7 @@
 -- song session (bridge.session).
 
 local L = require "core.layout"
+local Search = require "core.search"
 local TL = require "core.timeline"
 local G = require "core.geometry"
 local R = require "core.render"
@@ -280,8 +281,8 @@ function App:build()
     notifier = function(v) self:set_playmode(v) end,
   }
   views.add_lane = vb:button {
-    text = "Add lane", width = L.W.add_lane, height = ch,
-    tooltip = "Create a new automation for an automatable parameter of this track",
+    text = "Add lane", width = L.W.add_lane, height = d.row_h,
+    tooltip = "Add lane: create an automation for an automatable parameter of this track (the list follows the lane search on the left)",
     notifier = function() self:add_lane_menu() end,
   }
   views.lock = vb:button {
@@ -315,7 +316,7 @@ function App:build()
     views = {
       views.mode, views.mode_extra, views.tool,
       vb:row { views = { views.snap, vb:text { text = "Snap", width = 30, height = ch }, views.grid } },
-      views.interp, views.add_lane, views.lock,
+      views.interp, views.lock,
       vb:row { views = { views.follow, vb:text { text = "Follow", width = L.W.follow, height = ch } } },
       views.fit, views.legend_toggle, views.settings,
     },
@@ -354,9 +355,15 @@ function App:build()
       notifier = function(v) self:on_legend_scroll(v) end,
     }
     views.track_name = vb:text { text = "", font = "bold", width = d.legend_w, height = d.row_h }
+    views.search = vb:textfield {
+      text = self.lane_query or "", width = d.legend_w - L.W.add_lane - d.spacing, height = d.row_h,
+      tooltip = "Search lanes: type words of a device or parameter name and press Enter. The legend then lists the matching curves, and Add lane lists the matching parameters. Empty the field to list everything.",
+      notifier = function(text) self:set_lane_query(text) end,
+    }
+    local search_row = vb:row { spacing = d.spacing, views = { views.search, views.add_lane } }
     legend = vb:column {
       width = d.legend_w, spacing = d.spacing,
-      views = { views.track_name, vb:row { spacing = 0, views = { rows_col, views.legend_scroll } } },
+      views = { views.track_name, search_row, vb:row { spacing = 0, views = { rows_col, views.legend_scroll } } },
     }
   end
 
@@ -791,7 +798,32 @@ end
 
 function App:legend_lanes()
   local doc = self.session and self.session.doc
-  return doc and doc.lanes or {}
+  local lanes = doc and doc.lanes or {}
+  return Search.filter(lanes, self.lane_query, function(l) return l.name end)
+end
+
+-- Lane search (Enter in the search field). The legend lists the matching
+-- curves; a single match becomes the active curve; with no matching curve,
+-- the Add lane menu opens with the matching parameters.
+function App:set_lane_query(text)
+  if self.updating then return end
+  self.lane_query = text or ""
+  self.legend_offset = 0
+  self:refresh_legend()
+  if #Search.words(self.lane_query) == 0 then
+    self:set_status("Lane search cleared.")
+    return
+  end
+  local found = self:legend_lanes()
+  if #found == 1 then
+    self:apply_fx({ activate = found[1].key, redraw = true })
+    self:set_status(string.format("Lane search: %s.", found[1].name))
+  elseif #found > 1 then
+    self:set_status(string.format("Lane search: %d curves match.", #found))
+  else
+    self:set_status("Lane search: no curve matches, choose a parameter to add.")
+    self:add_lane_menu()
+  end
 end
 
 function App:refresh_legend()
@@ -1213,6 +1245,14 @@ function App:add_lane_menu()
     self:set_status("Every automatable parameter of this track already has automation in this pattern.")
     return
   end
+  local query = self.lane_query or ""
+  if #Search.words(query) > 0 then
+    list = Search.filter(list, query, function(e) return e.device_name .. ": " .. e.param_name end)
+    if #list == 0 then
+      self:set_status(string.format("No parameter to add matches \"%s\".", query))
+      return
+    end
+  end
   local entries = {}
   for _, e in ipairs(list) do
     local dev = string.gsub(e.device_name, ":", "-")
@@ -1230,7 +1270,12 @@ function App:add_lane_menu()
       end,
     }
   end
-  renoise.app():show_menu(self.dialog, entries, self.views.add_lane)
+  local anchor = self.views and self.views.add_lane
+  if anchor and self.prefs.legend_visible.value then
+    renoise.app():show_menu(self.dialog, entries, anchor)
+  else
+    renoise.app():show_menu(self.dialog, entries)
+  end
 end
 
 -- Right-click menu, modelled on the native Automation editor context menu.
@@ -1265,6 +1310,7 @@ function App:context_menu()
     { name = "Insert Paste (Ctrl + I)", active = has_clip and lane ~= nil, invoke = run(function() return ed:insert_paste() end) },
     { name = "---Cut Selected Time (Ctrl + K)", active = span, invoke = run(function() return ed:cut_time() end) },
     { name = "Delete Envelope", active = lane ~= nil, invoke = run(function() return ed:delete_envelope() end) },
+    { name = "Add Lane...", invoke = function() self:add_lane_menu() end },
     { name = "---Process:Flip Selection (Ctrl + F)", active = lane ~= nil, invoke = process("flip") },
     { name = "---Process:Mirror Selection (Ctrl + Shift + F)", active = lane ~= nil, invoke = process("mirror") },
     { name = "---Process:Humanize Selection (Ctrl + R)", active = lane ~= nil, invoke = process("humanize") },

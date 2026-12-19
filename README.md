@@ -46,6 +46,8 @@ The window has a toolbar, a legend on the left and the curve canvas.
 
 **Legend.** One row per automated parameter, shown as `Device: Parameter`. The checkbox hides or shows the curve; a click on the color swatch or name makes the curve active. Hidden curves, colors and the track lock are stored in the song.
 
+**Lane search and Add lane** (top of the legend). Type words of a device or parameter name in the search field and press Enter, like the parameter search of the native Automation editor: the legend lists only the matching curves, a single match becomes the active curve, and when no curve matches, the Add lane menu opens with the matching parameters. *Add lane* lists the automatable parameters without automation (filtered by the search when it is not empty). Empty the field to list everything. When the legend is hidden, *Add Lane...* is in the right-click menu.
+
 **Active curve.** Only one curve is editable at a time. It is drawn on top, thicker and opaque, with its points. Other curves are dimmed (opacity set in Settings, 35 % by default). Click near a curve (Edit tool) to make it active without changing any point. Selecting a parameter in the native Automation editor activates its curve, and the other way round.
 
 **Time modes** (first toolbar menu):
@@ -99,7 +101,7 @@ The generated curves go from bottom to top; use Flip and Mirror to turn them aro
 
 **Magnet.** Near a pattern start or end (a few pixels), a point you add, move or draw with the Line tool sticks exactly onto the border (the end is the last 1/256 of the last line), and its value sticks to the value of the neighboring pattern at that border, so two patterns can be joined precisely. Hold Shift to turn it off.
 
-Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
+Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
 
 **Zoom indicator.** The bottom left of the window always says how much of the time range is shown: `View: all 64 lines` when everything is visible, or for example `Zoom x16: Pat 2, lines 12 to 15 of 64` when zoomed in with Ctrl + wheel. The *Fit* button stays lit (theme selection color) as long as the whole range is shown, and turns back to a normal button as soon as you zoom in. While zoomed in, the pattern number is written on the canvas, even in Current pattern mode.
 
@@ -146,6 +148,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 17. Every entry of the right-click menu, and its shortcut; Ctrl + Z undoes each in one step.
 18. Magnet: drag a point to the end of a pattern, it sticks to the border and to the next pattern's value.
 19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: a click on a pattern header selects it in Renoise and its header turns bold.
+20. Lane search: type a word and press Enter, the legend lists the matching curves; a word of a parameter without automation opens the Add lane menu with it.
 
 ## Development
 
@@ -184,7 +187,7 @@ core/               pure logic, tested outside Renoise
   editor.lua        mouse and keyboard gestures, selection, clipboard
   render.lua        canvas drawing
   layout.lua        window sizes and zoom
-  palette.lua, valuefmt.lua, hittest.lua, tooldata.lua
+  palette.lua, valuefmt.lua, hittest.lua, tooldata.lua, search.lua
 bridge/             Renoise song access: reading, writing, notifiers, preferences
 ui/app.lua          window, toolbar, legend, settings
 tests/              test runner, Renoise mock, SVG canvas, previews

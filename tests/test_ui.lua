@@ -405,3 +405,40 @@ T.test("every Settings row has a tooltip on its label and control", function()
   end)
   no_errors()
 end)
+
+T.test("lane search filters the legend and the Add lane menu", function()
+  local song = make_song()
+  load_tool(song)
+  run(function()
+    env.entries[1].invoke()
+    local dlg = env.dialogs[#env.dialogs]
+    local search = find(dlg.content, function(v) return v.kind == "textfield" end)
+    T.ok(search, "search field in the legend")
+    local function visible_rows()
+      local names = {}
+      local function walk(v)
+        if v.kind == "button" and v.align == "left" and v.visible ~= false and v.text and v.text ~= "" then
+          names[#names + 1] = v.text
+        end
+        for _, c in ipairs(v.views or {}) do
+          if c.visible ~= false then walk(c) end
+        end
+      end
+      walk(dlg.content)
+      return names
+    end
+    T.eq(#visible_rows(), 1, "one automated lane in the current pattern")
+    search.notifier("cutoff")
+    T.eq(visible_rows(), { "Filter: Cutoff" })
+    local before = #env.menus
+    search.notifier("reso")
+    T.eq(#visible_rows(), 0, "no automated Resonance lane in this pattern")
+    T.eq(#env.menus, before + 1, "Add lane menu opened with the matching parameters")
+    local menu = env.menus[#env.menus]
+    T.eq(#menu, 1)
+    T.ok(menu[1].name:find("Resonance"), menu[1].name)
+    search.notifier("")
+    T.eq(#visible_rows(), 1)
+  end)
+  no_errors()
+end)
