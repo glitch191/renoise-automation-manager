@@ -148,7 +148,11 @@ function S:attach()
     if not self.td.lock.enabled then self.dirty.structure = true end
   end, "selected track")
   obs:add("song", song.selected_sequence_index_observable, function()
-    if self.settings.mode ~= S.MODE_RANGE then self.dirty.structure = true end
+    if self.settings.mode ~= S.MODE_RANGE then
+      self.dirty.structure = true
+    elseif self.ui.on_sequence then
+      self.ui.on_sequence() -- range mode: only the headers change
+    end
   end, "selected sequence")
   obs:add("song", song.tracks_observable, structure, "tracks")
   obs:add("song", song.patterns_observable, structure, "patterns")

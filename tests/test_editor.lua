@@ -751,3 +751,33 @@ T.test("border point grabbed from the gray side moves and sticks to the previous
   T.eq(p[1].t, 256)
   T.eq(p[1].v, 0.55, "value of the previous pattern at the border")
 end)
+
+T.test("Pattern range: a click on a pattern header selects that pattern", function()
+  local doc = X.doc({
+    { seq = 1, pattern = 1, lines = 16 },
+    { seq = 2, pattern = 3, lines = 16 },
+  }, { lanes = 1, points = 0 })
+  local lane = doc.lanes[1]
+  lane.playmode = 2
+  lane.data[1] = { points = pts({ 256, 0.5 }), exists = true, rev = 1, lines = 16, playmode = 2 }
+  lane.data[3] = { points = pts({ 256 * 5, 1 }), exists = true, rev = 1, lines = 16, playmode = 2 }
+  local ed = setup(doc)
+  local fx = ed:mouse(ev("down", G.g_to_x(ed.view, 26 * 256), 4))
+  T.eq(fx.goto_seq, 2)
+  T.eq(fx.status, "Pattern 2 (sequence 1) selected.")
+  -- below the header: normal editing (rectangle selection starts)
+  fx = ed:mouse(ev("down", G.g_to_x(ed.view, 20 * 256), 200))
+  T.eq(fx.goto_seq, nil)
+  ed:mouse(ev("up", G.g_to_x(ed.view, 20 * 256), 200))
+  -- a point at the very top still wins over the header
+  local x, y = pos(ed, 2, 256 * 5, 1)
+  fx = ed:mouse(ev("down", x, y))
+  T.eq(fx.goto_seq, nil)
+  T.ok(ed.drag and ed.drag.kind == "move")
+end)
+
+T.test("a single pattern has no header to click", function()
+  local doc = one_lane_doc(pts({ 256, 0.5 }))
+  local ed = setup(doc)
+  T.eq(ed:mouse(ev("down", 100, 4)).goto_seq, nil)
+end)

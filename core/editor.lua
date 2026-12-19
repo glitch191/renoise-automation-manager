@@ -355,15 +355,18 @@ function E:on_down(ev, fx)
   self.just_activated = false
   if self.drag then return fx end
 
-  -- a left click in a read only (gray) pattern selects that pattern in
-  -- Renoise, which makes it the editable center of the view
+  -- A left click in a read only (gray) pattern, or on the header of any
+  -- pattern (the band with "0: Pat 0" at the top, when several patterns are
+  -- shown), selects that pattern in Renoise. In Pattern + neighbors mode it
+  -- becomes the editable center of the view.
   if ev.button == "left" and not ev.mods.alt then
     local seg = T.locate(self.doc.timeline, self:clamp_g(G.x_to_g(self.view, x)))
+    local header = seg and #self:segments() > 1 and y <= self:header_height()
     -- an editable point under the mouse wins: points on a pattern border
     -- are drawn across it and are often grabbed from the gray side
-    local p = seg and not seg.editable and self:hit_point(x, y)
-    if p and p.seg.editable then seg = nil end
-    if seg and not seg.editable then
+    local p = seg and (header or not seg.editable) and self:hit_point(x, y)
+    if p and p.seg.editable then seg, header = nil, false end
+    if seg and (header or not seg.editable) then
       self.selection = {}
       self.line_anchor = nil
       fx.goto_seq = seg.seq
@@ -517,6 +520,12 @@ end
 
 -- First and last global time of the run of contiguous editable segments
 -- that contains seg.
+-- Height of the pattern header band at the top of the canvas.
+function E:header_height()
+  local d = self.dims
+  return ((d and d.label_h) or 16) + 2
+end
+
 function E:editable_run(seg)
   local segs = self:segments()
   local idx

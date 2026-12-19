@@ -147,7 +147,7 @@ R.visible_segments = visible_segments
 -- labels (placed by the UI as Text views)
 
 -- Returns { x, text, alias } for each visible segment start.
-function R.segment_labels(view, segments, show_single)
+function R.segment_labels(view, segments, show_single, current_seq)
   local out = {}
   if #segments <= 1 and not show_single then return out end
   local vis = visible_segments(view, segments)
@@ -157,7 +157,7 @@ function R.segment_labels(view, segments, show_single)
     if x < 0 then x = 0 end
     local text = string.format("%d: Pat %d", s.seq - 1, s.pattern - 1)
     if s.alias then text = text .. " (alias)" end
-    out[#out + 1] = { x = x, text = text, alias = s.alias, editable = s.editable }
+    out[#out + 1] = { x = x, text = text, alias = s.alias, editable = s.editable, current = (s.seq == current_seq) }
   end
   return out
 end

@@ -150,6 +150,7 @@ function App:start_session()
     on_activate = function(key) self:on_activate_from_renoise(key) end,
     on_status = function(text) self:set_status(text) end,
     on_redraw = function() self:request_redraw() end,
+    on_sequence = function() if self.views then self:update_labels() end end,
   }
   local settings = self.session_settings_cache or self:session_settings()
   self.session = S.new(song, settings, ui, log)
@@ -728,12 +729,17 @@ function App:update_labels()
   self:update_ruler(segs)
   -- when zoomed in, always name the pattern under the view, even in
   -- Current pattern mode
-  local labels = R.segment_labels(self.view, segs, zinfo.zoomed)
+  local current = self.session and self.session.song and self.session.song.selected_sequence_index
+  local labels = R.segment_labels(self.view, segs, zinfo.zoomed, current)
   for i = 1, #pool do
     local lab = labels[i]
     local t = pool[i]
     if lab then
       t.text = lab.text
+      -- the pattern selected in Renoise is written in bold, the others plain
+      local multi = #labels > 1
+      t.font = (lab.current or not multi) and "bold" or "normal"
+      t.style = (lab.current or not multi) and "strong" or "normal"
       t.origin = { x = math.floor(lab.x + 4 * self.d.zoom), y = 1 }
       t.visible = true
     else

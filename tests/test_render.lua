@@ -193,3 +193,15 @@ T.test("axis labels show real values or percentages", function()
   local plugin = { name = "Mix", device_path = "Audio/Effects/VST3/X", value_min = 0, value_max = 1 }
   T.eq(R.axis_labels(view, plugin)[3].text, "50.0 %")
 end)
+
+T.test("segment labels mark the pattern selected in Renoise", function()
+  local G = require "core.geometry"
+  local segs = {
+    { seq = 1, pattern = 1, offset = 0, len_g = 4096, lines = 16 },
+    { seq = 2, pattern = 2, offset = 4096, len_g = 4096, lines = 16 },
+  }
+  local view = G.new_view(1000, 300, 6, 8192)
+  local labs = R.segment_labels(view, segs, false, 2)
+  T.eq(labs[1].current, false)
+  T.eq(labs[2].current, true)
+end)
