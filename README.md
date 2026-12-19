@@ -99,7 +99,7 @@ The generated curves go from bottom to top; use Flip and Mirror to turn them aro
 
 **Magnet.** Near a pattern start or end (a few pixels), a point you add, move or draw with the Line tool sticks exactly onto the border (the end is the last 1/256 of the last line), and its value sticks to the value of the neighboring pattern at that border, so two patterns can be joined precisely. Hold Shift to turn it off.
 
-Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation, one sub menu per device; a long list, such as the hundreds of parameters of some plugins, is split further into sub menus by the leading words of the names, for example *Compressor* then *Compressor High*), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
+Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation, one sub menu per device; a long list, such as the hundreds of parameters of some plugins, is split further into sub menus by the leading words of the names, for example *Compressor* then *Compressor High*; the new lane appears in the legend right away, as the active curve, even before it has a point), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
 
 **Zoom indicator.** The bottom left of the window always says how much of the time range is shown: `View: all 64 lines` when everything is visible, or for example `Zoom x16: Pat 2, lines 12 to 15 of 64` when zoomed in with Ctrl + wheel. The *Fit* button stays lit (theme selection color) as long as the whole range is shown, and turns back to a normal button as soon as you zoom in. While zoomed in, the pattern number is written on the canvas, even in Current pattern mode.
 
@@ -121,6 +121,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 - Real values are approximate for some parameters (linear mapping only); plugin and non-linear parameters are shown as percentages.
 - Patterns used several times in the sequence share their automation: editing one occurrence changes all of them.
 - Hidden curves, colors and the active curve follow their track by name and device list. A track renamed and given other devices at the same time, while other tracks move, can lose its settings.
+- A lane added with *Add lane* and left without any point is no longer listed after the window is closed and reopened: Renoise does not report an empty automation as automated. Draw at least one point to keep it.
 - Only the current pattern is editable in Pattern range and Pattern + neighbors modes: points, lines and pastes do not cross into the gray patterns.
 - The playhead moves at the Renoise idle rate (about 10 times per second) and by whole lines.
 - Live writes during a drag rely on the Renoise batch undo to group them; check in Renoise that Ctrl + Z undoes a whole drag. If not, turn off *Write while dragging*.
@@ -146,7 +147,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 17. Every entry of the right-click menu, and its shortcut; Ctrl + Z undoes each in one step.
 18. Magnet: drag a point to the end of a pattern, it sticks to the border and to the next pattern's value.
 19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: the same, the range stays and the current pattern's header is bold.
-20. Add lane on a plugin with a long parameter list: the list is split into sub menus by name (for example Compressor, then Compressor High).
+20. Add lane on a plugin with a long parameter list: the list is split into sub menus by name (for example Compressor, then Compressor High). The added lane appears in the legend at once, as the active curve.
 
 ## Development
 
