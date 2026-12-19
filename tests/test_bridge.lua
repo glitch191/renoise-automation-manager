@@ -400,3 +400,14 @@ T.test("Pattern range: only the current pattern is editable, selecting another m
   T.eq(#segs, 4, "the range does not change")
   for _, sg in ipairs(segs) do T.eq(sg.editable, sg.seq == 4) end
 end)
+
+T.test("an added lane stays listed while it has no point, after more rebuilds", function()
+  local song = make_song()
+  local s = session(song)
+  local key = IO.lane_key(NATIVE .. "Filter", 1, 2)
+  T.ok(s:add_lane(1, 2, key))
+  T.eq(#s:lane(key).data[1].points, 0, "empty automation")
+  s.dirty.structure = true
+  s:idle()
+  T.ok(s:lane(key), "still in the legend after a rebuild")
+end)

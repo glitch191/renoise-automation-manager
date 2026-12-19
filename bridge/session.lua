@@ -237,7 +237,7 @@ function S:rebuild(reason)
   else
     local entries = IO.entries(song, ti, from, to)
     local changed
-    doc, changed = IO.build_doc(song, ti, entries, self:track_data(), editable)
+    doc, changed = IO.build_doc(song, ti, entries, self:track_data(), editable, self.added_keys)
     if changed then self.td_changed = true end
   end
   self.doc = doc
@@ -397,6 +397,9 @@ function S:add_lane(device_index, param_index, key)
   local ok, err = IO.create_lane(self.song, self:track_index(), pattern, device_index, param_index)
   self.writing = false
   if ok then
+    -- shown even while empty (Renoise does not count it as automated yet)
+    self.added_keys = self.added_keys or {}
+    self.added_keys[key] = true
     self:track_data().active = key
     self.td_changed = true
     self:rebuild("lane added")

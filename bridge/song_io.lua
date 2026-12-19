@@ -69,8 +69,11 @@ end
 
 -- Build the editor document for a track over the given timeline entries.
 -- td_track: the per-track part of the tool data (hidden, colors); it is
--- updated with colors for new lanes. Returns doc, colors_changed.
-function IO.build_doc(song, track_index, entries, td_track, editable)
+-- updated with colors for new lanes. extra_keys (optional set of lane keys)
+-- lists lanes to show even when Renoise does not report the parameter as
+-- automated yet: a lane just added with Add lane has no point, and Renoise
+-- does not count an empty automation. Returns doc, colors_changed.
+function IO.build_doc(song, track_index, entries, td_track, editable, extra_keys)
   local tl = TL.build(entries, { editable = editable })
   local track = song.tracks[track_index]
   local doc = { timeline = tl, lanes = {}, track_index = track_index }
@@ -87,7 +90,7 @@ function IO.build_doc(song, track_index, entries, td_track, editable)
 
   local keys = {}
   each_param(track, function(dev, di, occ, param, pidx)
-    if param.is_automated then
+    if param.is_automated or (extra_keys and extra_keys[IO.lane_key(dev.device_path, occ, pidx)]) then
       local lane = nil
       for k = 1, #patterns do
         local pi = patterns[k]

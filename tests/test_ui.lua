@@ -432,3 +432,24 @@ T.test("Add lane groups long parameter lists into sub menus", function()
   end)
   no_errors()
 end)
+
+T.test("a lane added with Add lane appears in the legend", function()
+  local song = make_song()
+  load_tool(song)
+  run(function()
+    env.entries[1].invoke()
+    local dlg = env.dialogs[#env.dialogs]
+    find(dlg.content, function(v) return v.kind == "button" and v.text == "Add lane" end).notifier()
+    local menu = env.menus[#env.menus]
+    local entry
+    for _, e in ipairs(menu) do if e.name:find("Resonance", 1, true) then entry = e end end
+    T.ok(entry, "Resonance offered")
+    entry.invoke()
+    env.tool.app_idle_observable:fire()
+    local row = find(env.dialogs[#env.dialogs].content, function(v)
+      return v.kind == "button" and v.text == "Filter: Resonance"
+    end)
+    T.ok(row and row.visible ~= false, "Filter: Resonance listed in the legend")
+  end)
+  no_errors()
+end)

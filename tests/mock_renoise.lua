@@ -254,12 +254,14 @@ function M.song(spec)
     song.patterns[pi] = pattern
   end
 
-  -- is_automated: true when any pattern track has automation for the parameter
+  -- is_automated: true when any pattern track has automation with points
+  -- for the parameter. A freshly created, empty automation is assumed not
+  -- to count, as observed in Renoise (Add lane bug).
   local function automated(param)
     for _, pattern in ipairs(song.patterns) do
       for _, pt in ipairs(pattern.tracks) do
         for _, a in ipairs(pt.automation) do
-          if rawequal(a.dest_parameter, param) then return true end
+          if rawequal(a.dest_parameter, param) and #a.points > 0 then return true end
         end
       end
     end
