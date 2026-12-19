@@ -34,6 +34,7 @@ L.TOOLBAR = {
   { id = "tool", width = 196 },
   { id = "snap", width = 94, checkbox = true }, -- "Snap" text 30 + grid popup 64
   { id = "interp", width = 136 },
+  { id = "add_lane", width = 64 },
   { id = "lock", width = 80 },
   { id = "follow", width = 40, checkbox = true }, -- "Follow" text
   { id = "fit", width = 36 },
@@ -43,8 +44,6 @@ L.TOOLBAR = {
 
 L.W = {}
 for _, item in ipairs(L.TOOLBAR) do L.W[item.id] = item.width end
--- Add lane sits next to the lane search, at the top of the legend.
-L.W.add_lane = 64
 
 function L.clamp_zoom(z)
   z = tonumber(z) or L.ZOOM_DEFAULT
@@ -87,10 +86,9 @@ function L.compute(width, height, s, legend_visible)
   if d.canvas_w < L.MIN_CANVAS_W then d.canvas_w = L.MIN_CANVAS_W end
   if d.canvas_h < L.MIN_CANVAS_H then d.canvas_h = L.MIN_CANVAS_H end
 
-  -- Legend: the track name, the lane search row (search field and Add
-  -- lane), then as many lane rows as fit next to the canvas.
+  -- Legend: one header row, then as many lane rows as fit next to the canvas.
   d.legend_h = d.canvas_h + d.spacing + d.scrollbar_h
-  d.legend_rows = math.max(1, math.floor((d.legend_h - 2 * d.row_h - 2 * d.spacing) / d.row_h))
+  d.legend_rows = math.max(1, math.floor((d.legend_h - d.row_h - d.spacing) / d.row_h))
 
   -- Canvas drawing metrics.
   d.line_active = 2 * s
