@@ -128,7 +128,9 @@ function S:range()
     local a = math.max(1, math.min(n, self.settings.range_from or 1))
     local b = math.max(1, math.min(n, self.settings.range_to or n))
     if a > b then a, b = b, a end
-    return a, b, nil
+    -- like Pattern + neighbors: only the current pattern is editable, the
+    -- others are gray and a click selects them
+    return a, b, function(seq) return seq == center end
   elseif mode == S.MODE_NEIGHBORS then
     local k = self.settings.neighbors or 1
     return math.max(1, center - k), math.min(n, center + k), function(seq) return seq == center end
@@ -148,11 +150,7 @@ function S:attach()
     if not self.td.lock.enabled then self.dirty.structure = true end
   end, "selected track")
   obs:add("song", song.selected_sequence_index_observable, function()
-    if self.settings.mode ~= S.MODE_RANGE then
-      self.dirty.structure = true
-    elseif self.ui.on_sequence then
-      self.ui.on_sequence() -- range mode: only the headers change
-    end
+    self.dirty.structure = true
   end, "selected sequence")
   obs:add("song", song.tracks_observable, structure, "tracks")
   obs:add("song", song.patterns_observable, structure, "patterns")
@@ -161,7 +159,7 @@ function S:attach()
     if not self.syncing_selection then self.dirty.selection = true end
   end, "selected parameter")
   obs:add("song", song.transport.playing_observable, function()
-    if self.settings.follow_playback and self.settings.mode ~= S.MODE_RANGE then self.dirty.structure = true end
+    if self.settings.follow_playback then self.dirty.structure = true end
   end, "playing")
   obs:add("song", song.transport.lpb_observable, function()
     if self.ui.on_redraw then self.ui.on_redraw() end
@@ -294,7 +292,7 @@ end
 function S:idle(busy)
   if busy then return end -- never rebuild under a running gesture
   local seq = self:center_seq()
-  if seq ~= self.current_seq and self.settings.mode ~= S.MODE_RANGE then
+  if seq ~= self.current_seq then
     self.dirty.structure = true
   end
   if self.dirty.structure then

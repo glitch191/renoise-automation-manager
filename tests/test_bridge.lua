@@ -386,3 +386,17 @@ T.test("select_sequence moves Renoise and rebuilds around the new center", funct
   for _, sg in ipairs(segs) do T.eq(sg.editable, sg.seq == 3) end
   T.eq(s:select_sequence(99), false)
 end)
+
+T.test("Pattern range: only the current pattern is editable, selecting another moves it", function()
+  local song = make_song()
+  song.selected_sequence_index = 2
+  local s = session(song, S.MODE_RANGE)
+  local segs = s.doc.timeline.segments
+  T.eq(#segs, 4, "the whole range is shown")
+  for _, sg in ipairs(segs) do T.eq(sg.editable, sg.seq == 2) end
+  s:select_sequence(4)
+  s:idle()
+  segs = s.doc.timeline.segments
+  T.eq(#segs, 4, "the range does not change")
+  for _, sg in ipairs(segs) do T.eq(sg.editable, sg.seq == 4) end
+end)
