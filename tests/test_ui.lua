@@ -405,3 +405,30 @@ T.test("every Settings row has a tooltip on its label and control", function()
   end)
   no_errors()
 end)
+
+T.test("Add lane groups long parameter lists into sub menus", function()
+  local params = { M.param("Bypass") }
+  for _, band in ipairs({ "High", "Low", "Mid" }) do
+    for _, p in ipairs({ "Env Active", "Env Amount", "Env Attack", "Env Depth", "Mix", "Split", "Env Release", "Env Threshold", "Env Hold" }) do
+      params[#params + 1] = M.param("Compressor " .. band .. " " .. p)
+    end
+  end
+  local cut = M.param("Cutoff")
+  local plugin = M.device("Audio/Effects/VST3/Shaper", "VST3: Shaper", params)
+  local filter = M.device(NATIVE .. "Filter", "Filter", { cut })
+  local song = M.song({ tracks = { { name = "Bus", devices = { filter, plugin } } }, patterns = { 16 }, sequence = { 1 } })
+  M.automate(song, 1, 1, cut, { { 1, 0.5 } })
+  load_tool(song)
+  run(function()
+    env.entries[1].invoke()
+    local dlg = env.dialogs[#env.dialogs]
+    find(dlg.content, function(v) return v.kind == "button" and v.text == "Add lane" end).notifier()
+    local menu = env.menus[#env.menus]
+    local names = {}
+    for _, e in ipairs(menu) do names[e.name] = true end
+    T.ok(names["02 VST3- Shaper:Bypass"], "short items stay in the device menu")
+    T.ok(names["02 VST3- Shaper:Compressor:Compressor High:Compressor High Env Active"], "grouped by leading words")
+    T.ok(names["02 VST3- Shaper:Compressor:Compressor Mid:Compressor Mid Mix"])
+  end)
+  no_errors()
+end)

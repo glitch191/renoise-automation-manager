@@ -51,16 +51,16 @@ The window has a toolbar, a legend on the left and the curve canvas.
 **Time modes** (first toolbar menu):
 
 - *Current pattern*: the selected pattern, or the playing one when *Follow* is on and Renoise is playing.
-- *Pattern range*: several sequence positions side by side (From, To, *Song* for the whole song), with pattern separators and numbers. A pattern used more than once in the range is hatched and labelled *alias*; editing it changes every occurrence, and the status line says so. Pattern track aliases are resolved to their source pattern. Click the header of a pattern (the band at the top with `0: Pat 0`) to select it in Renoise; the selected pattern's header is written in bold.
+- *Pattern range*: several sequence positions side by side (From, To, *Song* for the whole song), with pattern separators and numbers. A pattern used more than once in the range is hatched and labelled *alias*; editing it changes every occurrence, and the status line says so. Pattern track aliases are resolved to their source pattern. As in *Pattern + neighbors*, only the current pattern is editable: the others are gray, and a click in one of them selects it in Renoise and makes it the editable one (the range stays the same). The current pattern's header is written in bold.
 - *Pattern + neighbors*: the current pattern is editable in the center, with 1 to 4 read-only neighbor patterns on each side. Click in a gray neighbor pattern to select it in Renoise: it becomes the editable center (while Renoise plays with *Follow* on, the view stays on the playing pattern).
 
 **Tools:**
 
 | Tool | Action |
 | --- | --- |
-| Edit (E) | Double-click: add a point, or delete the point under the mouse (like the native editor). Drag a point: move it (in Pattern range mode, also into the next or previous pattern). Drag on empty space: rectangle selection. |
+| Edit (E) | Double-click: add a point, or delete the point under the mouse (like the native editor). Drag a point: move it. Drag on empty space: rectangle selection. |
 | Pencil (P) | Freehand drawing; points are created at the snap grid and replace the drawn range. |
-| Line (L) | Straight ramp between press and release (or two clicks); replaces the range, can cross patterns in Pattern range mode. |
+| Line (L) | Straight ramp between press and release (or two clicks); replaces the range. |
 | Range (R) | Drag: select a time range over every visible curve. Del, Ctrl + C, Ctrl + X, Ctrl + V, Left, Right or the right-click menu then delete, copy, cut, paste or shift that passage in all those curves at once, in one undo step. Hidden curves are left alone. |
 
 **Mouse and keys:**
@@ -99,7 +99,7 @@ The generated curves go from bottom to top; use Flip and Mirror to turn them aro
 
 **Magnet.** Near a pattern start or end (a few pixels), a point you add, move or draw with the Line tool sticks exactly onto the border (the end is the last 1/256 of the last line), and its value sticks to the value of the neighboring pattern at that border, so two patterns can be joined precisely. Hold Shift to turn it off.
 
-Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
+Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation, one sub menu per device; a long list, such as the hundreds of parameters of some plugins, is split further into sub menus by the leading words of the names, for example *Compressor* then *Compressor High*), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
 
 **Zoom indicator.** The bottom left of the window always says how much of the time range is shown: `View: all 64 lines` when everything is visible, or for example `Zoom x16: Pat 2, lines 12 to 15 of 64` when zoomed in with Ctrl + wheel. The *Fit* button stays lit (theme selection color) as long as the whole range is shown, and turns back to a normal button as soon as you zoom in. While zoomed in, the pattern number is written on the canvas, even in Current pattern mode.
 
@@ -121,7 +121,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 - Real values are approximate for some parameters (linear mapping only); plugin and non-linear parameters are shown as percentages.
 - Patterns used several times in the sequence share their automation: editing one occurrence changes all of them.
 - Hidden curves, colors and the active curve follow their track by name and device list. A track renamed and given other devices at the same time, while other tracks move, can lose its settings.
-- Points move across patterns only inside a run of editable patterns (Pattern range mode); neighbor patterns stay read only.
+- Only the current pattern is editable in Pattern range and Pattern + neighbors modes: points, lines and pastes do not cross into the gray patterns.
 - The playhead moves at the Renoise idle rate (about 10 times per second) and by whole lines.
 - Live writes during a drag rely on the Renoise batch undo to group them; check in Renoise that Ctrl + Z undoes a whole drag. If not, turn off *Write while dragging*.
 
@@ -131,7 +131,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 2. On a track with 8 automations: 8 distinct curves; hide one in the legend, it disappears; save, close and reopen the song: hidden state and colors are restored.
 3. Click near an inactive curve: it becomes active, no point changes; Tab cycles curves; the native Automation editor follows.
 4. Double-click adds a point, double-click on a point deletes it, drag moves it (with Shift and Ctrl), Alt + click deletes it, right-click opens the menu without deleting, snap grid works.
-5. Pencil, Line (also across two patterns in Pattern range mode), rectangle selection, scale, shift, copy and paste to another curve and pattern, interpolation change, Add lane.
+5. Pencil, Line, rectangle selection, scale, shift, copy and paste to another curve and pattern, interpolation change, Add lane.
 6. Ctrl + Z in Renoise undoes each gesture in one step.
 7. Edit a point in the native editor: the tool updates in under half a second, and the reverse.
 8. Change track, lock the track, delete a device, an automation, a track; load another song: no error in the scripting console.
@@ -141,11 +141,12 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 12. Drag a point: the native Automation editor follows during the drag; Ctrl + Z undoes the whole drag; Esc during a drag restores the curve.
 13. Move, insert and delete tracks: hidden curves and colors stay with their track.
 14. Ruler and value axis readable at every zoom.
-15. Pattern range mode: drag a point into the next pattern. Range tool: copy a passage of every curve, paste it in another pattern, shift it, delete it.
+15. Range tool: copy a passage of every curve, paste it in another pattern, shift it, delete it.
 16. Drag the resize grip in the bottom right corner: the window follows the mouse in both directions, keeps the size after closing and reopening; release outside the window works too.
 17. Every entry of the right-click menu, and its shortcut; Ctrl + Z undoes each in one step.
 18. Magnet: drag a point to the end of a pattern, it sticks to the border and to the next pattern's value.
-19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: a click on a pattern header selects it in Renoise and its header turns bold.
+19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: the same, the range stays and the current pattern's header is bold.
+20. Add lane on a plugin with a long parameter list: the list is split into sub menus by name (for example Compressor, then Compressor High).
 
 ## Development
 
@@ -184,7 +185,7 @@ core/               pure logic, tested outside Renoise
   editor.lua        mouse and keyboard gestures, selection, clipboard
   render.lua        canvas drawing
   layout.lua        window sizes and zoom
-  palette.lua, valuefmt.lua, hittest.lua, tooldata.lua
+  palette.lua, valuefmt.lua, hittest.lua, tooldata.lua, menugroup.lua
 bridge/             Renoise song access: reading, writing, notifiers, preferences
 ui/app.lua          window, toolbar, legend, settings
 tests/              test runner, Renoise mock, SVG canvas, previews

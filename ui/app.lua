@@ -3,6 +3,7 @@
 -- song session (bridge.session).
 
 local L = require "core.layout"
+local MenuGroup = require "core.menugroup"
 local TL = require "core.timeline"
 local G = require "core.geometry"
 local R = require "core.render"
@@ -150,7 +151,6 @@ function App:start_session()
     on_activate = function(key) self:on_activate_from_renoise(key) end,
     on_status = function(text) self:set_status(text) end,
     on_redraw = function() self:request_redraw() end,
-    on_sequence = function() if self.views then self:update_labels() end end,
   }
   local settings = self.session_settings_cache or self:session_settings()
   self.session = S.new(song, settings, ui, log)
@@ -1213,22 +1213,39 @@ function App:add_lane_menu()
     self:set_status("Every automatable parameter of this track already has automation in this pattern.")
     return
   end
-  local entries = {}
+  -- one sub menu per device; a device with a long parameter list is split
+  -- further by the leading words of the parameter names
+  local function clean(text) return (string.gsub(text, ":", "-")) end
+  local per_device, order = {}, {}
   for _, e in ipairs(list) do
-    local dev = string.gsub(e.device_name, ":", "-")
-    local par = string.gsub(e.param_name, ":", "-")
-    entries[#entries + 1] = {
-      name = string.format("%02d %s:%s", e.device_index, dev, par),
-      invoke = function()
-        local ok, err = session:add_lane(e.device_index, e.param_index, e.key)
-        if not ok then
-          self:set_status("Could not add lane: " .. tostring(err))
-        else
-          self.editor:set_active(e.key)
-          self:refresh_all()
-        end
-      end,
-    }
+    local d = per_device[e.device_index]
+    if not d then
+      d = {}
+      per_device[e.device_index] = d
+      order[#order + 1] = e.device_index
+    end
+    d[#d + 1] = { name = e.param_name, entry = e }
+  end
+  local entries = {}
+  for _, di in ipairs(order) do
+    for _, g in ipairs(MenuGroup.group(per_device[di])) do
+      local e = g.item.entry
+      local parts = { string.format("%02d %s", e.device_index, clean(e.device_name)) }
+      for _, p in ipairs(g.path) do parts[#parts + 1] = clean(p) end
+      parts[#parts + 1] = clean(e.param_name)
+      entries[#entries + 1] = {
+        name = table.concat(parts, ":"),
+        invoke = function()
+          local ok, err = session:add_lane(e.device_index, e.param_index, e.key)
+          if not ok then
+            self:set_status("Could not add lane: " .. tostring(err))
+          else
+            self.editor:set_active(e.key)
+            self:refresh_all()
+          end
+        end,
+      }
+    end
   end
   renoise.app():show_menu(self.dialog, entries, self.views.add_lane)
 end
