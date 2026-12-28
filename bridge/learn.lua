@@ -28,8 +28,9 @@ function W.new(song, track_index, now)
   local track = song.tracks[track_index]
   self.print = devices_print(track)
   self.start = self.now()
+  -- is_automated and is_automatable are not valid for the parameters of
+  -- instrument plugins: only ask track devices
   local function watch(param, item)
-    if param.is_automated then return end
     item.param, item.value = param, param.value
     item.range = param.value_max - param.value_min
     if item.range > 0 then self.list[#self.list + 1] = item end
@@ -51,8 +52,9 @@ function W.new(song, track_index, now)
       end
     else
       for pi = 1, #dev.parameters do
-        if dev.parameters[pi].is_automatable then
-          watch(dev.parameters[pi], { device_index = di, param_index = pi })
+        local param = dev.parameters[pi]
+        if param.is_automatable and not param.is_automated then
+          watch(param, { device_index = di, param_index = pi })
         end
       end
     end

@@ -82,6 +82,9 @@ function M.param(name, opts)
         M.stats.value_reads = M.stats.value_reads + 1
         return raw._value
       end
+      if opts.instrument and (k == "is_automated" or k == "is_automatable" or k == "show_in_mixer") then
+        error("'" .. k .. "' is not valid for parameters of instrument devices", 2)
+      end
       if k == "is_automated" then return raw._automated_check and raw._automated_check(p) or false end
       return raw[k]
     end,
@@ -239,7 +242,7 @@ function M.song(spec)
     local plugin = nil
     if ins.plugin then
       plugin = { name = "VST3: Maker: " .. ins.plugin, short_name = "VST3: " .. ins.plugin, parameters = {} }
-      for k, n in ipairs(ins.params) do plugin.parameters[k] = M.param(n) end
+      for k, n in ipairs(ins.params) do plugin.parameters[k] = M.param(n, { instrument = true }) end
       function plugin:parameter(k) return self.parameters[k] or error("invalid parameter index", 2) end
     end
     song.instruments[i] = { name = ins.name, name_observable = M.observable(),

@@ -1214,8 +1214,13 @@ end
 
 function App:add_entry(e)
   local session = self.session
-  local ok, err, message = session:add_entry(e)
+  local called, ok, err, message = pcall(session.add_entry, session, e)
+  if not called then
+    session.writing = false
+    ok, err = false, ok
+  end
   if not ok then
+    log("add lane: " .. tostring(err))
     self:set_status("Could not add lane: " .. tostring(err))
     return
   end
@@ -1226,7 +1231,13 @@ end
 
 -- Add lane by moving a control (see bridge/learn.lua).
 function App:start_learn()
-  self.learn = Learn.new(renoise.song(), self.session:track_index())
+  local ok, learn = pcall(Learn.new, renoise.song(), self.session:track_index())
+  if not ok then
+    log("learn: " .. tostring(learn))
+    self:set_status("Could not start: " .. tostring(learn))
+    return
+  end
+  self.learn = learn
   self:set_status("Move a control in a device of this track or in its instrument plugin. Esc cancels.")
   self.status_time = nil -- stays until the end
 end
