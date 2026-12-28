@@ -1302,17 +1302,18 @@ function App:add_lane_menu()
     end
     d[#d + 1] = { name = e.param_name, entry = e }
   end
-  local entries = {}
-  for _, di in ipairs(order) do
+  local entries = { { name = "Move a control to add it", invoke = function() self:start_learn() end } }
+  for rank, di in ipairs(order) do
+    -- a separator above the first device (same prefix for all its entries)
+    local prefix = rank == 1 and "---" or ""
     for _, g in ipairs(MenuGroup.group(per_device[di])) do
       local e = g.item.entry
-      local parts = { string.format("%02d %s", e.device_index, clean(e.device_name)) }
+      local parts = { string.format("%s%02d %s", prefix, e.device_index, clean(e.device_name)) }
       for _, p in ipairs(g.path) do parts[#parts + 1] = clean(p) end
       parts[#parts + 1] = clean(e.param_name)
       entries[#entries + 1] = { name = table.concat(parts, ":"), invoke = function() self:add_entry(e) end }
     end
   end
-  entries[#entries + 1] = { name = "---Move a control to add it", invoke = function() self:start_learn() end }
   renoise.app():show_menu(self.dialog, entries, self.views.add_lane)
 end
 

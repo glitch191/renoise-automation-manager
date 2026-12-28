@@ -426,9 +426,9 @@ T.test("Add lane groups long parameter lists into sub menus", function()
     local menu = env.menus[#env.menus]
     local names = {}
     for _, e in ipairs(menu) do names[e.name] = true end
-    T.ok(names["02 VST3- Shaper:Bypass"], "short items stay in the device menu")
-    T.ok(names["02 VST3- Shaper:Compressor:Compressor High:Compressor High Env Active"], "grouped by leading words")
-    T.ok(names["02 VST3- Shaper:Compressor:Compressor Mid:Compressor Mid Mix"])
+    T.ok(names["---02 VST3- Shaper:Bypass"], "short items stay in the device menu")
+    T.ok(names["---02 VST3- Shaper:Compressor:Compressor High:Compressor High Env Active"], "grouped by leading words")
+    T.ok(names["---02 VST3- Shaper:Compressor:Compressor Mid:Compressor Mid Mix"])
   end)
   no_errors()
 end)
@@ -464,8 +464,9 @@ T.test("Add lane by moving a control, and Esc cancels it", function()
     local function begin()
       find(dlg.content, function(v) return v.kind == "button" and v.text == "Add lane" end).notifier()
       local menu = env.menus[#env.menus]
-      T.eq(menu[#menu].name, "---Move a control to add it")
-      menu[#menu].invoke()
+      T.eq(menu[1].name, "Move a control to add it", "at the top")
+      T.ok(string.find(menu[2].name, "^%-%-%-01 "), "separator above the devices")
+      menu[1].invoke()
     end
     local function status(text) return find(dlg.content, function(v) return v.kind == "text" and v.text == text end) end
     local free = M.param("Drive")
