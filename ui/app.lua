@@ -1238,7 +1238,11 @@ function App:start_learn()
     return
   end
   self.learn = learn
-  self:set_status("Move a control in a device of this track or in its instrument plugin. Esc cancels.")
+  if learn.has_instr_automation then
+    self:set_status("Move a control in a device of this track or in its instrument plugin. Esc cancels.")
+  else
+    self:set_status("Move a control in a device of this track (for an instrument plugin, add *Instr. Automation to the track first). Esc cancels.")
+  end
   self.status_time = nil -- stays until the end
 end
 
@@ -1253,6 +1257,9 @@ function App:poll_learn()
   if not ok then
     log("learn: " .. tostring(state))
     self:stop_learn("Add lane canceled: the devices changed.")
+  elseif state == "wait" and e then
+    self:set_status(string.format("That control is in instrument %02X. Add an *Instr. Automation device linked to it on this track, then try again.", e - 1))
+    self.status_time = nil
   elseif state == "gone" then
     self:stop_learn("Add lane canceled: the track or its devices changed.")
   elseif state == "timeout" then

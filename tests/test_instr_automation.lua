@@ -146,6 +146,14 @@ T.test("learn: the moved control is found, what moves alone is ignored", functio
   d[1].parameters[1].value = 0.8
   state, e = w:poll(1)
   T.eq({ e.device_index, e.param_index }, { 1, 1 })
+  -- a plugin that no device of the track is linked to: said once
+  w = start(song); w:poll(1); clock = 1
+  T.eq(w.has_instr_automation, true)
+  song.instruments[3].plugin_properties.plugin_device.parameters[1].value = 0.9
+  local _, other = w:poll(1)
+  T.eq(other, 3)
+  state, other = w:poll(1)
+  T.eq({ state, other }, { "wait" })
   -- ends
   T.eq(start(song):poll(2), "gone")
   w = start(song); clock = Learn.TIMEOUT + 1
