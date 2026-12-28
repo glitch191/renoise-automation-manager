@@ -1,6 +1,7 @@
 -- Reads the song into the editor document and writes editor commits back.
 -- This is the only module, with the UI, that touches renoise.Song objects.
--- It never reads or writes parameter.value or value_string.
+-- It never reads or writes parameter.value or value_string (the instrument
+-- matching of instr_automation.lua reads values, nothing writes them).
 
 local P = require "core.points"
 local TL = require "core.timeline"
@@ -254,7 +255,8 @@ end
 -- grouped by device for the Add lane menu. An Instr. Automation device lists
 -- every parameter of the instrument plugin: entries that are not on a slot
 -- yet have plugin_param instead of param_index and key. Slots mapped to
--- nothing are left out; their number is the second result.
+-- nothing are left out; their number is the second result. position is the
+-- rank of the parameter in its device or plugin.
 function IO.addable_params(song, track_index, pattern_index)
   local track = song.tracks[track_index]
   local pattern = song.patterns[pattern_index]
@@ -262,16 +264,12 @@ function IO.addable_params(song, track_index, pattern_index)
   local pt = pattern.tracks[track_index]
   local out, about, unmapped = {}, {}, 0
   local function add_plugin_params(info, di)
-    local slot_of = {}
-    for slot = #info.slots, 1, -1 do
-      local n = info.numbers[slot]
-      if n and info.names[n] == info.slots[slot] then slot_of[n] = slot end
-    end
+    local slot_of = IA.slots_by_number(info)
     for n = 1, #info.names do
       if not IA.is_blank(info.names[n]) and not slot_of[n] then
         out[#out + 1] = {
           device_name = info.label, device_index = di, plugin_param = n,
-          param_name = IA.plugin_label(info, n),
+          param_name = IA.plugin_label(info, n), plain_name = info.names[n], position = n,
         }
       end
     end
@@ -291,6 +289,7 @@ function IO.addable_params(song, track_index, pattern_index)
       out[#out + 1] = {
         device_name = info.label, device_index = di, param_index = pidx,
         param_name = info.is and IA.slot_label(info, pidx) or param.name, key = IO.lane_key(dev.device_path, occ, pidx),
+        plain_name = param.name, position = info.names and info.numbers[pidx] or pidx,
       }
     end
   end)

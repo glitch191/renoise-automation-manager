@@ -88,6 +88,8 @@ function M.param(name, opts)
     __newindex = function(_, k, v)
       if k == "value" or k == "value_string" then
         M.stats.value_writes = M.stats.value_writes + 1
+        raw._value = v
+        return
       end
       raw[k] = v
     end,

@@ -51,3 +51,14 @@ T.test("names with a common first word do not make a useless group", function()
   T.eq(#r, 30)
   T.eq(#r[1].path, 0, "no single wrapping group")
 end)
+
+T.test("by position: ranges in plugin order, neighbors give the context", function()
+  local list = {}
+  for i = 1, 30 do list[i] = { position = 31 - i, plain_name = "P" .. (31 - i) } end
+  local r = M.by_position(list, 24)
+  T.eq(#r, 30)
+  T.eq(r[1].path, { "01 to 24 (P1 to P24)" })
+  T.eq(r[1].name, "01 P1")
+  T.eq(r[30].path, { "25 to 30 (P25 to P30)" })
+  T.eq(r[30].item.position, 30)
+end)

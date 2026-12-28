@@ -99,7 +99,7 @@ The generated curves go from bottom to top; use Flip and Mirror to turn them aro
 
 **Magnet.** Near a pattern start or end (a few pixels), a point you add, move or draw with the Line tool sticks exactly onto the border (the end is the last 1/256 of the last line), and its value sticks to the value of the neighboring pattern at that border, so two patterns can be joined precisely. Hold Shift to turn it off.
 
-Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation, one sub menu per device; a long list, such as the hundreds of parameters of some plugins, is split further into sub menus by the leading words of the names, for example *Compressor* then *Compressor High*; the new lane appears in the legend right away, as the active curve, even before it has a point), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
+Other toolbar controls: *Snap* and the grid (Line, 1/2, 1/4, 1/8, Free), the interpolation of the active curve (Points, Lines, Curves), *Add lane* (menu of automatable parameters without automation, one sub menu per device; a list of more than 24 parameters has two views, *By name*, split into sub menus by the leading words of the names, for example *Compressor* then *Compressor High*, and *In plugin order*, where the parameters of one section usually follow each other; *Move a control to add it* waits for you to move a control in a device of the track or in its instrument plugin and adds that parameter, or activates its lane; the new lane appears in the legend right away, as the active curve, even before it has a point), *Lock track* (keep showing this track), *Follow* (follow playback), *Fit* (show the whole range), *Legend*, *Settings*.
 
 **Zoom indicator.** The bottom left of the window always says how much of the time range is shown: `View: all 64 lines` when everything is visible, or for example `Zoom x16: Pat 2, lines 12 to 15 of 64` when zoomed in with Ctrl + wheel. The *Fit* button stays lit (theme selection color) as long as the whole range is shown, and turns back to a normal button as soon as you zoom in. While zoomed in, the pattern number is written on the canvas, even in Current pattern mode.
 
@@ -109,7 +109,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 
 **Values.** The value axis and hovering or dragging a point show the parameter, the time (pattern, line, sub-line, 0-based like the Pattern Editor) and the value. Real values are shown for linear parameters of native devices; other parameters are shown as a percentage. Reading values never changes a parameter.
 
-**Instr. Automation.** Plugin instruments are automated through the native *\*Instr. Automation* device: put it on the track and choose the instrument. The device has 35 slots, each driving one plugin parameter, but *Add lane* lists every parameter of the plugin. Choosing one that is on no slot maps a free slot to it, in the same undo step, and the status line says which slot changed. A slot is free when it has no automation in any pattern, no effect command on the track, no MIDI mapping and is not shown in the mixer. Only the mapping changes, parameter values are not written. When a plugin has several parameters with the same name, their number is added (`Cutoff (036)`). Curves are named after the instrument (`Instr. 0A Name: Cutoff`), or after the device when you renamed it.
+**Instr. Automation.** Plugin instruments are automated through the native *\*Instr. Automation* device: put it on the track and choose the instrument. The device has 35 slots, each driving one plugin parameter, but *Add lane* lists every parameter of the plugin. Choosing one that is on no slot maps a free slot to it, in the same undo step, and the status line says which slot changed. A slot is free when it has no automation in any pattern, no effect command on the track, no MIDI mapping and is not shown in the mixer. Only the mapping changes, parameter values are not written. When a plugin has several parameters with the same name, their number is added (`Cutoff (036)`). Curves are named after the instrument (`Instr. 0A Name: Cutoff`), or after the device when you renamed it. Renoise gives tools only the name and position of a plugin parameter, not its section (oscillator 1, filter 2): when names are ambiguous, use *Move a control to add it* or *In plugin order*.
 
 **Window size.** Drag the grip in the bottom right corner of the window: the window follows the mouse and the status line shows its size. The size is kept as the Custom size in Settings.
 
@@ -121,7 +121,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 - The interface zoom scales sizes, lines and hit areas, but not the fonts of Renoise controls.
 - The Curves interpolation and the point scaling in Lines mode are drawn with an approximation (monotone cubic curve, power curve); Renoise does not document its exact formulas.
 - Real values are approximate for some parameters (linear mapping only); plugin and non-linear parameters are shown as percentages.
-- Instrument plugin parameters are only reachable through an *Instr. Automation* device on the track, up to 35 at a time per device: add a second device for more. Renoise does not tell tools which instrument the device is linked to: the tool finds it by comparing parameter names. When several instruments use the same plugin they cannot be told apart, so curves show the plugin name without instrument number (`Instr. Hive: Cutoff`); rename the devices to tell them apart. For the same reason, selecting a curve of one of these devices in the native Automation editor may activate its twin in the tool.
+- Instrument plugin parameters are only reachable through an *Instr. Automation* device on the track, up to 35 at a time per device: add a second device for more. Renoise does not tell tools which instrument the device is linked to: the tool finds it by comparing parameter names, then current values when several instruments use the same plugin. Instruments with the same plugin and the same values cannot be told apart, and all their numbers are shown (`Instr. 00/01 Hive: Cutoff`); rename the device to choose a name yourself. Selecting a curve of one of several such devices in the native Automation editor may activate its twin in the tool.
 - Mapping a free slot does not check whether a modulation device (LFO, Hydra, Signal Follower and others) drives that slot. The status line names the slot and what it drove before; Ctrl + Z restores it.
 - Patterns used several times in the sequence share their automation: editing one occurrence changes all of them.
 - Hidden curves, colors and the active curve follow their track by name and device list. A track renamed and given other devices at the same time, while other tracks move, can lose its settings.
@@ -151,8 +151,10 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 17. Every entry of the right-click menu, and its shortcut; Ctrl + Z undoes each in one step.
 18. Magnet: drag a point to the end of a pattern, it sticks to the border and to the next pattern's value.
 19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: the same, the range stays and the current pattern's header is bold.
-20. Add lane on a plugin with a long parameter list: the list is split into sub menus by name (for example Compressor, then Compressor High). The added lane appears in the legend at once, as the active curve.
+20. Add lane on a plugin with a long parameter list: *By name* is split into sub menus (for example Compressor, then Compressor High), *In plugin order* into numbered ranges. The added lane appears in the legend at once, as the active curve.
 21. *Instr. Automation* device linked to a plugin instrument with more than 35 parameters: Add lane lists all of them. Add one that is on no slot: the device shows it on a free slot, the device stays linked to the same instrument, the sound does not change, the curve can be drawn and heard, and Ctrl + Z restores the slot. Curves of other slots are untouched.
+22. Two instruments with the same plugin and different sounds: Add lane shows the number of the linked one.
+23. *Move a control to add it*: move a knob of the instrument plugin, then of an effect; the right parameter is added each time. Esc cancels, also while the song plays.
 
 ## Development
 
@@ -193,7 +195,7 @@ core/               pure logic, tested outside Renoise
   layout.lua        window sizes and zoom
   palette.lua, valuefmt.lua, hittest.lua, tooldata.lua, menugroup.lua
 bridge/             Renoise song access: reading, writing, notifiers, preferences,
-                    naming of Instr. Automation devices
+                    Instr. Automation devices, moved control detection
 ui/app.lua          window, toolbar, legend, settings
 tests/              test runner, Renoise mock, SVG canvas, previews
 scripts/            test, development install, archive build

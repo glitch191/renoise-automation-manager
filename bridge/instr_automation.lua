@@ -7,8 +7,10 @@
 --   ParameterNumber34 (0-based plugin parameter) and no parameter value, so
 --   writing it changes the mapping only;
 -- - the linked instrument is not available anywhere. It is found by
---   comparing the slot names with the plugin parameters of the instruments;
---   several instruments with the same plugin cannot be told apart.
+--   comparing the slot names with the plugin parameters of the instruments,
+--   then, when several instruments have the same plugin, the current values
+--   (only read). Instruments with the same plugin and the same values cannot
+--   be told apart: all their numbers are shown.
 --
 -- Everything falls back to plain device and slot names when no instrument
 -- matches.
@@ -59,6 +61,33 @@ local function matches(plugin, slots, numbers)
   return ok and same
 end
 
+-- Keep the instruments whose parameter values are the ones of the slots.
+-- Returns the only best one, or every candidate when there is no clear one.
+local function narrow(song, dev, info)
+  local list = info.instruments
+  if #list < 2 then return list end
+  local params = dev.parameters
+  local best, best_score, tie, compared = nil, -1, false, 0
+  for _, index in ipairs(list) do
+    local plugin, score = plugin_of(song.instruments[index]), 0
+    compared = 0
+    for slot = 1, #params do
+      local number = info.numbers[slot]
+      if number and not A.is_blank(info.slots[slot]) then
+        compared = compared + 1
+        if math.abs(params[slot].value - plugin:parameter(number).value) < 1e-4 then score = score + 1 end
+      end
+    end
+    if score > best_score then
+      best, best_score, tie = index, score, false
+    elseif score == best_score then
+      tie = true
+    end
+  end
+  if tie or best_score * 2 < compared then return list end
+  return { best }
+end
+
 -- "VST3: Hive (Program 0)" -> "Hive"
 local function short(name)
   name = string.gsub(name or "", "^%u[%u%d]*: ", "")
@@ -75,20 +104,19 @@ function A.describe(song, dev)
   local params = dev.parameters
   for i = 1, #params do info.slots[i] = params[i].name end
 
-  local found, same_plugin
   local instruments = song.instruments
   for i = 1, #instruments do
     local plugin = plugin_of(instruments[i])
     if plugin and matches(plugin, info.slots, info.numbers) then
       info.instruments[#info.instruments + 1] = i
-      if not found then
-        found, same_plugin = plugin, true
-      elseif plugin.name ~= found.name then
-        same_plugin = false
-      end
     end
   end
-  if not found or not same_plugin then return info end
+  info.instruments = narrow(song, dev, info)
+  if #info.instruments == 0 then return info end
+  local found = plugin_of(instruments[info.instruments[1] ])
+  for _, index in ipairs(info.instruments) do
+    if plugin_of(instruments[index]).name ~= found.name then return info end
+  end
 
   info.names, info.count = {}, {}
   local all = found.parameters
@@ -104,10 +132,25 @@ function A.describe(song, dev)
       if A.is_blank(name) then name = short(found.short_name) end
       info.label = string.format("Instr. %02X %s", index - 1, name)
     else
-      info.label = "Instr. " .. short(found.short_name)
+      local list = {}
+      for i, index in ipairs(info.instruments) do
+        list[i] = i <= 4 and string.format("%02X", index - 1) or "..."
+        if i > 4 then break end
+      end
+      info.label = "Instr. " .. table.concat(list, "/") .. " " .. short(found.short_name)
     end
   end
   return info
+end
+
+-- { [plugin parameter] = first slot mapped to it }
+function A.slots_by_number(info)
+  local out = {}
+  for slot = #info.slots, 1, -1 do
+    local n = info.numbers[slot]
+    if n and info.names[n] == info.slots[slot] then out[n] = slot end
+  end
+  return out
 end
 
 -- Name of a plugin parameter; its number is added when the plugin has
