@@ -32,7 +32,7 @@ end
 
 -- Returns true when a real value can be shown reliably.
 function F.is_reliable(info)
-  if not info or not info.device_path then return false end
+  if not info or not info.device_path or info.percent then return false end
   if string.sub(info.device_path, 1, #NATIVE_PREFIX) ~= NATIVE_PREFIX then return false end
   if info.value_min == nil or info.value_max == nil then return false end
   if info.value_max <= info.value_min then return false end

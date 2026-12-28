@@ -7,7 +7,7 @@ package.path = "./?.lua;./tests/?.lua;" .. package.path
 
 local FILES = {
   "points", "timeline", "geometry", "interp", "hittest", "palette",
-  "valuefmt", "tooldata", "menugroup", "layout", "render", "editor", "bridge", "ui",
+  "valuefmt", "tooldata", "menugroup", "layout", "render", "editor", "bridge", "instr_automation", "ui",
 }
 
 local T = {}
