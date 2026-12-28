@@ -4,6 +4,7 @@
 
 local L = require "core.layout"
 local MenuGroup = require "core.menugroup"
+local Learn = require "bridge.learn"
 local TL = require "core.timeline"
 local G = require "core.geometry"
 local R = require "core.render"
@@ -124,6 +125,7 @@ end
 function App:close()
   if self.dialog and self.dialog.visible then self.dialog:close() end
   if self.settings_dialog and self.settings_dialog.visible then self.settings_dialog:close() end
+  self.learn = nil
   self:stop_session()
   self.dialog = nil
 end
@@ -199,6 +201,7 @@ function App:on_new_document()
 end
 
 function App:on_release_document()
+  self.learn = nil
   if self.session then
     self.session:detach()
     self.session = nil
@@ -1042,6 +1045,11 @@ function App:on_key(dialog, key)
         return
       end
     end
+    if self.learn and name == "esc" then
+      handled = true
+      self:stop_learn()
+      return
+    end
     if not self.editor or not self.session or not self.session.doc then return end
     local fx = self.editor:key(name, mods)
     if fx then
@@ -1204,6 +1212,71 @@ function App:set_zoom(z)
   self:rebuild_window()
 end
 
+function App:add_entry(e)
+  local session = self.session
+  local called, ok, err, message = pcall(session.add_entry, session, e)
+  if not called then
+    session.writing = false
+    ok, err = false, ok
+  end
+  if not ok then
+    log("add lane: " .. tostring(err))
+    self:set_status("Could not add lane: " .. tostring(err))
+    return
+  end
+  self.editor:set_active(session.active_key)
+  self:refresh_all()
+  if message then self:set_status(message) end
+end
+
+-- Add lane by moving a control (see bridge/learn.lua).
+function App:start_learn()
+  local ok, learn = pcall(Learn.new, renoise.song(), self.session:track_index())
+  if not ok then
+    log("learn: " .. tostring(learn))
+    self:set_status("Could not start: " .. tostring(learn))
+    return
+  end
+  self.learn = learn
+  if learn.has_instr_automation then
+    self:set_status("Move a control in a device of this track or in its instrument plugin. Esc cancels.")
+  else
+    self:set_status("Move a control in a device of this track (for an instrument plugin, add *Instr. Automation to the track first). Esc cancels.")
+  end
+  self.status_time = nil -- stays until the end
+end
+
+function App:stop_learn(text)
+  self.learn = nil
+  self:set_status(text or "Add lane canceled.")
+end
+
+function App:poll_learn()
+  if not self.learn then return end
+  local ok, state, e = pcall(self.learn.poll, self.learn, self.session:track_index())
+  if not ok then
+    log("learn: " .. tostring(state))
+    self:stop_learn("Add lane canceled: the devices changed.")
+  elseif state == "wait" and e then
+    self:set_status(string.format("That control is in instrument %02X. Add an *Instr. Automation device linked to it on this track, then try again.", e - 1))
+    self.status_time = nil
+  elseif state == "gone" then
+    self:stop_learn("Add lane canceled: the track or its devices changed.")
+  elseif state == "timeout" then
+    self:stop_learn("Add lane canceled: no control was moved.")
+  elseif state == "found" then
+    self.learn = nil
+    if e.key and self.session:lane(e.key) then
+      self:activate(e.key)
+      self:set_status("This parameter already has a lane.")
+    else
+      self:add_entry(e)
+      local lane = self.session:lane(self.session.active_key)
+      if lane and e.param_index then self:set_status("Added " .. lane.name .. ".") end
+    end
+  end
+end
+
 function App:add_lane_menu()
   local session = self.session
   local pattern = session:target_pattern()
@@ -1229,25 +1302,16 @@ function App:add_lane_menu()
     end
     d[#d + 1] = { name = e.param_name, entry = e }
   end
-  local entries = {}
-  for _, di in ipairs(order) do
+  local entries = { { name = "Move a control to add it", invoke = function() self:start_learn() end } }
+  for rank, di in ipairs(order) do
+    -- a separator above the first device (same prefix for all its entries)
+    local prefix = rank == 1 and "---" or ""
     for _, g in ipairs(MenuGroup.group(per_device[di])) do
       local e = g.item.entry
-      local parts = { string.format("%02d %s", e.device_index, clean(e.device_name)) }
+      local parts = { string.format("%s%02d %s", prefix, e.device_index, clean(e.device_name)) }
       for _, p in ipairs(g.path) do parts[#parts + 1] = clean(p) end
       parts[#parts + 1] = clean(e.param_name)
-      entries[#entries + 1] = {
-        name = table.concat(parts, ":"),
-        invoke = function()
-          local ok, err = session:add_lane(e.device_index, e.param_index, e.key)
-          if not ok then
-            self:set_status("Could not add lane: " .. tostring(err))
-          else
-            self.editor:set_active(e.key)
-            self:refresh_all()
-          end
-        end,
-      }
+      entries[#entries + 1] = { name = table.concat(parts, ":"), invoke = function() self:add_entry(e) end }
     end
   end
   renoise.app():show_menu(self.dialog, entries, self.views.add_lane)
@@ -1402,6 +1466,7 @@ function App:idle()
   local ok, err = pcall(function()
     if not self.session then return end
     self.session:idle(self.editor and self.editor.drag ~= nil)
+    self:poll_learn()
     if self.session.td_changed then self:update_lock_button() end
     self:update_playhead(false)
     if self.status_time and os.clock() - self.status_time > App.STATUS_SECONDS then

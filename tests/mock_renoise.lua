@@ -82,12 +82,17 @@ function M.param(name, opts)
         M.stats.value_reads = M.stats.value_reads + 1
         return raw._value
       end
+      if opts.instrument and (k == "is_automated" or k == "is_automatable" or k == "show_in_mixer") then
+        error("'" .. k .. "' is not valid for parameters of instrument devices", 2)
+      end
       if k == "is_automated" then return raw._automated_check and raw._automated_check(p) or false end
       return raw[k]
     end,
     __newindex = function(_, k, v)
       if k == "value" or k == "value_string" then
         M.stats.value_writes = M.stats.value_writes + 1
+        raw._value = v
+        return
       end
       raw[k] = v
     end,
@@ -99,6 +104,48 @@ function M.device(path, display_name, params)
   return setmetatable({ device_path = path, display_name = display_name, name = display_name, parameters = params,
     active_preset_data = "", display_name_observable = M.observable() },
     { __eq = no_eq })
+end
+
+-- *Instr. Automation device: writing its preset data changes the mapping at
+-- once, but Renoise updates the slot names a moment later (raw.settle()).
+function M.instr_automation(names, mapping)
+  local params = {}
+  for i = 1, #mapping do params[i] = M.param(names[mapping[i] ] or "") end
+  local raw = { device_path = "Audio/Effects/Native/*Instr. Automation", display_name = "*Instr. Automation",
+    name = "*Instr. Automation", parameters = params, display_name_observable = M.observable() }
+  function raw.settle()
+    for slot, n in ipairs(mapping) do
+      if params[slot].name ~= (names[n] or "") then
+        params[slot].name = names[n] or ""
+        params[slot].name_observable:fire()
+      end
+    end
+  end
+  local function encode()
+    local out = { "<DeviceSlot type=\"InstrumentAutomationDevice\">" }
+    for i, n in ipairs(mapping) do
+      out[#out + 1] = string.format("    <ParameterNumber%d>%d</ParameterNumber%d>", i - 1, n - 1, i - 1)
+    end
+    out[#out + 1] = "</DeviceSlot>"
+    return table.concat(out, "\n")
+  end
+  return setmetatable({ raw = raw }, {
+    __eq = no_eq,
+    __index = function(_, k)
+      if k == "active_preset_data" then return encode() end
+      return raw[k]
+    end,
+    __newindex = function(_, k, v)
+      if k ~= "active_preset_data" then raw[k] = v return end
+      if raw.refuse then return end
+      for slot, n in string.gmatch(v, "<ParameterNumber(%d+)>(%d+)<") do
+        slot, n = slot + 1, n + 1
+        if mapping[slot] ~= n then
+          mapping[slot] = n
+        end
+      end
+    end,
+  })
 end
 
 --------------------------------------------------------------------------------
@@ -198,9 +245,27 @@ function M.song(spec)
   song.tracks_observable = M.observable()
   song.instruments_observable = M.observable()
   song.instruments = {}
-  for i, name in ipairs(spec.instruments or {}) do
-    song.instruments[i] = { name = name, name_observable = M.observable() }
+  for i, ins in ipairs(spec.instruments or {}) do
+    local plugin = nil
+    if ins.plugin then
+      plugin = { name = "VST3: Maker: " .. ins.plugin, short_name = "VST3: " .. ins.plugin, parameters = {} }
+      for k, n in ipairs(ins.params) do plugin.parameters[k] = M.param(n, { instrument = true }) end
+      function plugin:parameter(k) return self.parameters[k] or error("invalid parameter index", 2) end
+    end
+    song.instruments[i] = { name = ins.name, name_observable = M.observable(),
+      plugin_properties = { plugin_device = plugin, plugin_device_observable = M.observable() } }
   end
+  -- effect commands: song.commands = { { track, "3A" } }
+  song.commands = {}
+  song.pattern_iterator = {
+    effect_columns_in_track = function(_, track_index)
+      local i = 0
+      return function()
+        repeat i = i + 1 until not song.commands[i] or song.commands[i][1] == track_index
+        if song.commands[i] then return { line = i }, { number_string = song.commands[i][2] } end
+      end
+    end,
+  }
   song.patterns_observable = M.observable()
   song.selected_track_index_observable = M.observable()
   song.selected_sequence_index_observable = M.observable()
