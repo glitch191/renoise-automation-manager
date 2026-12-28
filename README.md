@@ -109,6 +109,8 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 
 **Values.** The value axis and hovering or dragging a point show the parameter, the time (pattern, line, sub-line, 0-based like the Pattern Editor) and the value. Real values are shown for linear parameters of native devices; other parameters are shown as a percentage. Reading values never changes a parameter.
 
+**Instr. Automation.** Plugin instruments are automated through the native *\*Instr. Automation* device: put it on the track, choose the instrument, and its slots appear in *Add lane* and in the legend like any other parameter. Curves are named after the linked instrument (`Instr. 0A Name: Cutoff`), or after the device when you renamed it, and the names follow the mapping of the slots. Slots mapped to nothing are left out of *Add lane*; `(slot 4)` is added when two slots drive the same parameter.
+
 **Window size.** Drag the grip in the bottom right corner of the window: the window follows the mouse and the status line shows its size. The size is kept as the Custom size in Settings.
 
 **Settings** (button; every option explains itself in a tooltip): interface zoom (100 to 200 %), window size (Compact, Wide, Ultrawide, or a custom width and height), default tool, snap, inactive curve opacity, write while dragging, follow playback, diagnostics. The diagnostics line shows the number of curves and points drawn, average and worst render time of the canvas (Lua drawing time measured with `os.clock`) and the playhead update rate. It can also be toggled with the `Global > Tools > Toggle Multi Automation View Diagnostics` key binding.
@@ -119,6 +121,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 - The interface zoom scales sizes, lines and hit areas, but not the fonts of Renoise controls.
 - The Curves interpolation and the point scaling in Lines mode are drawn with an approximation (monotone cubic curve, power curve); Renoise does not document its exact formulas.
 - Real values are approximate for some parameters (linear mapping only); plugin and non-linear parameters are shown as percentages.
+- Instrument plugin parameters are only reachable through an *Instr. Automation* device on the track, up to 35 per device: map a slot to the parameter first. Renoise does not tell tools when that device is linked to another instrument; if the parameter names stay the same, the instrument name in the legend is updated at the next refresh (change of pattern or track). When two slots drive the same parameter, selecting one of them in the native Automation editor may activate the other one in the tool.
 - Patterns used several times in the sequence share their automation: editing one occurrence changes all of them.
 - Hidden curves, colors and the active curve follow their track by name and device list. A track renamed and given other devices at the same time, while other tracks move, can lose its settings.
 - A lane added with *Add lane* and left without any point is no longer listed after the window is closed and reopened: Renoise does not report an empty automation as automated. Draw at least one point to keep it.
@@ -148,6 +151,7 @@ Every gesture (a drag, a pencil stroke, a line, a paste) is one undo step in Ren
 18. Magnet: drag a point to the end of a pattern, it sticks to the border and to the next pattern's value.
 19. Pattern + neighbors: a click in a gray pattern selects it in Renoise and makes it the editable center. Pattern range: the same, the range stays and the current pattern's header is bold.
 20. Add lane on a plugin with a long parameter list: the list is split into sub menus by name (for example Compressor, then Compressor High). The added lane appears in the legend at once, as the active curve.
+21. *Instr. Automation* device linked to a plugin instrument: its parameters are in Add lane under the instrument name, curves can be drawn and heard, values are percentages. Map a slot to another parameter: the legend follows. Two devices linked to two instruments: selecting a curve selects the right one in the native editor.
 
 ## Development
 

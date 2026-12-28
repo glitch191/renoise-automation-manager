@@ -73,6 +73,7 @@ function M.param(name, opts)
     value_min = opts.min or 0, value_max = opts.max or 1, value_quantum = opts.quantum or 0,
     is_automatable = opts.automatable ~= false,
     _value = 0.5,
+    name_observable = M.observable(),
   }
   local p = {}
   return setmetatable(p, {
@@ -95,7 +96,8 @@ function M.param(name, opts)
 end
 
 function M.device(path, display_name, params)
-  return setmetatable({ device_path = path, display_name = display_name, name = display_name, parameters = params },
+  return setmetatable({ device_path = path, display_name = display_name, name = display_name, parameters = params,
+    active_preset_data = "", display_name_observable = M.observable() },
     { __eq = no_eq })
 end
 
@@ -194,6 +196,11 @@ end
 function M.song(spec)
   local song = { tracks = {}, patterns = {}, _undo = {}, _changes = 0, tool_data = nil }
   song.tracks_observable = M.observable()
+  song.instruments_observable = M.observable()
+  song.instruments = {}
+  for i, name in ipairs(spec.instruments or {}) do
+    song.instruments[i] = { name = name, name_observable = M.observable() }
+  end
   song.patterns_observable = M.observable()
   song.selected_track_index_observable = M.observable()
   song.selected_sequence_index_observable = M.observable()

@@ -16,6 +16,7 @@
 local IO = require "bridge.song_io"
 local O = require "bridge.observers"
 local D = require "core.tooldata"
+local IA = require "bridge.instr_automation"
 
 local S = {}
 S.__index = S
@@ -184,6 +185,7 @@ function S:subscribe_content()
     if not self.writing then self.dirty.points = true end
   end
   obs:add("content", track.devices_observable, structure, "devices")
+  self:subscribe_instr_automation(track, structure)
   local seen = {}
   local segs = doc.timeline.segments
   for i = 1, #segs do
@@ -218,6 +220,30 @@ function S:subscribe_content()
       end
     end
   end
+end
+
+-- The names shown for an Instr. Automation device follow its mapping and
+-- the linked instrument.
+function S:subscribe_instr_automation(track, structure)
+  local obs, song = self.observers, self.song
+  local devices, found = track.devices, false
+  for di = 1, #devices do
+    local dev = devices[di]
+    if IA.is(dev) then
+      found = true
+      obs:add("content", dev.display_name_observable, structure, "device name")
+      local params = dev.parameters
+      for i = 1, #params do
+        obs:add("content", params[i].name_observable, structure, "parameter name")
+      end
+      local index = IA.instrument_index(dev)
+      local instrument = index and song.instruments[index]
+      if instrument then
+        obs:add("content", instrument.name_observable, structure, "instrument name")
+      end
+    end
+  end
+  if found then obs:add("content", song.instruments_observable, structure, "instruments") end
 end
 
 --------------------------------------------------------------------------------
@@ -266,23 +292,27 @@ end
 
 -- Key of the lane matching the parameter selected in the native Automation
 -- editor. Renoise DeviceParameter and AudioDevice objects cannot be compared
--- with ==, so the match uses the device (path and display name) and the
--- parameter name, on the selected track only.
+-- with ==, so the match uses the device (path and label) and the parameter
+-- name, on the selected track only. Several lanes can match (two slots of an
+-- Instr. Automation device mapped to the same parameter): the active one is
+-- preferred, and the second result is true.
 function S:selected_lane_key()
   local song, doc = self.song, self.doc
   if not doc or song.selected_track_index ~= doc.track_index then return nil end
   local param = song.selected_automation_parameter
   local dev = song.selected_automation_device
   if not param or not dev then return nil end
-  local path, dname, pname = dev.device_path, dev.display_name, param.name
+  local path, dname, pname = dev.device_path, IA.device_label(song, dev), param.name
+  local found, count = nil, 0
   for i = 1, #doc.lanes do
     local lane = doc.lanes[i]
     local p, d = IO.lane_param(song, doc, lane)
-    if p and d and d.device_path == path and d.display_name == dname and p.name == pname then
-      return lane.key
+    if p and d and d.device_path == path and p.name == pname and IA.device_label(song, d) == dname then
+      count = count + 1
+      if not found or lane.key == self.active_key then found = lane.key end
     end
   end
-  return nil
+  return found, count > 1
 end
 
 --------------------------------------------------------------------------------
@@ -349,7 +379,8 @@ function S:set_active(key)
   local lane = self:lane(key)
   if not lane then return end
   local param = IO.lane_param(self.song, self.doc, lane)
-  if param and self:selected_lane_key() ~= key then
+  local selected, ambiguous = self:selected_lane_key()
+  if param and (selected ~= key or ambiguous) then
     self.syncing_selection = true
     local ok, err = pcall(function() self.song.selected_automation_parameter = param end)
     self.syncing_selection = false

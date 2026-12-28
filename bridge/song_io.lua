@@ -5,6 +5,7 @@
 local P = require "core.points"
 local TL = require "core.timeline"
 local Pal = require "core.palette"
+local IA = require "bridge.instr_automation"
 
 local IO = {}
 
@@ -64,6 +65,7 @@ local function info_of(dev, param)
     value_min = param.value_min,
     value_max = param.value_max,
     value_quantum = param.value_quantum,
+    percent = IA.is(dev), -- the slots drive plugin parameters
   }
 end
 
@@ -101,7 +103,7 @@ function IO.build_doc(song, track_index, entries, td_track, editable, extra_keys
           if not lane then
             lane = {
               key = IO.lane_key(dev.device_path, occ, pidx),
-              name = dev.display_name .. ": " .. param.name,
+              name = IA.device_label(song, dev) .. ": " .. IA.param_label(dev, param, pidx),
               device_index = di, param_index = pidx,
               info = info_of(dev, param),
               data = {},
@@ -232,22 +234,29 @@ function IO.apply_commit(song, doc, commit)
 end
 
 -- Automatable parameters of a track without automation in the given pattern,
--- grouped by device for the Add lane menu.
+-- grouped by device for the Add lane menu. Slots of an Instr. Automation
+-- device that are mapped to nothing are left out; their number is the second
+-- result.
 function IO.addable_params(song, track_index, pattern_index)
   local track = song.tracks[track_index]
   local pattern = song.patterns[pattern_index]
-  if not track or not pattern then return {} end
+  if not track or not pattern then return {}, 0 end
   local pt = pattern.tracks[track_index]
-  local out = {}
+  local out, labels, unmapped = {}, {}, 0
   each_param(track, function(dev, di, occ, param, pidx)
     if param.is_automatable and not pt:find_automation(param) then
+      if IA.is(dev) and IA.is_blank(param.name) then
+        unmapped = unmapped + 1
+        return
+      end
+      labels[di] = labels[di] or IA.device_label(song, dev)
       out[#out + 1] = {
-        device_name = dev.display_name, device_index = di, param_index = pidx,
-        param_name = param.name, key = IO.lane_key(dev.device_path, occ, pidx),
+        device_name = labels[di], device_index = di, param_index = pidx,
+        param_name = IA.param_label(dev, param, pidx), key = IO.lane_key(dev.device_path, occ, pidx),
       }
     end
   end)
-  return out
+  return out, unmapped
 end
 
 function IO.create_lane(song, track_index, pattern_index, device_index, param_index)

@@ -1208,8 +1208,11 @@ function App:add_lane_menu()
   local session = self.session
   local pattern = session:target_pattern()
   if not pattern then return end
-  local list = IO.addable_params(renoise.song(), session:track_index(), pattern)
-  if #list == 0 then
+  local list, unmapped = IO.addable_params(renoise.song(), session:track_index(), pattern)
+  if #list == 0 and unmapped > 0 then
+    self:set_status("Nothing to add: the Instr. Automation device has no mapped parameter. Choose an instrument with a plugin in it.")
+    return
+  elseif #list == 0 then
     self:set_status("Every automatable parameter of this track already has automation in this pattern.")
     return
   end
