@@ -106,12 +106,21 @@ function M.device(path, display_name, params)
     { __eq = no_eq })
 end
 
--- *Instr. Automation device: writing its preset data changes the slot names.
+-- *Instr. Automation device: writing its preset data changes the mapping at
+-- once, but Renoise updates the slot names a moment later (raw.settle()).
 function M.instr_automation(names, mapping)
   local params = {}
   for i = 1, #mapping do params[i] = M.param(names[mapping[i] ] or "") end
   local raw = { device_path = "Audio/Effects/Native/*Instr. Automation", display_name = "*Instr. Automation",
     name = "*Instr. Automation", parameters = params, display_name_observable = M.observable() }
+  function raw.settle()
+    for slot, n in ipairs(mapping) do
+      if params[slot].name ~= (names[n] or "") then
+        params[slot].name = names[n] or ""
+        params[slot].name_observable:fire()
+      end
+    end
+  end
   local function encode()
     local out = { "<DeviceSlot type=\"InstrumentAutomationDevice\">" }
     for i, n in ipairs(mapping) do
@@ -133,8 +142,6 @@ function M.instr_automation(names, mapping)
         slot, n = slot + 1, n + 1
         if mapping[slot] ~= n then
           mapping[slot] = n
-          params[slot].name = names[n] or ""
-          params[slot].name_observable:fire()
         end
       end
     end,

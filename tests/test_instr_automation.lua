@@ -60,7 +60,9 @@ T.test("instr automation: adding an unmapped parameter maps a free slot in one s
   local ok, err, message = s:add_entry(find(IO.addable_params(song, 1, 1), "Resonance"))
   T.ok(ok, err)
   T.eq(IA.numbers(d[2]), { 1, 5, 3, 4 }, "slot 2: the last one not in use")
-  T.eq(s:lane(s.active_key).name, "Instr. 01 Hive: Resonance")
+  d[2].raw.settle()
+  s:idle()
+  T.eq(s:lane(s.active_key).name, "Instr. 01 Hive: Resonance", "Renoise renames the slot a moment later")
   T.eq(message, "Slot 2 of Instr. 01 Hive now drives Resonance (before: Mode).")
   T.ok(song.patterns[1].tracks[1]:find_automation(d[2].parameters[2]))
   for i = undo + 1, #song._undo do T.eq(song._undo[i].desc, "Multi Automation: Add lane") end
@@ -136,6 +138,8 @@ T.test("learn: the moved control is found, what moves alone is ignored", functio
   T.eq(e.plugin_param, 6, "the second Cutoff")
   local s = session(song)
   T.ok(s:add_entry(e))
+  d[2].raw.settle()
+  s:idle()
   T.eq(s:lane(s.active_key).name, "Instr. 01 Hive: Cutoff (6)")
   -- a parameter already on a slot, and a control of a track device
   w = start(song); w:poll(1); clock = 1
@@ -172,7 +176,8 @@ T.test("instr automation: names follow the mapping and the instrument", function
   M.automate(song, 1, 1, d[2].parameters[2], { { 1, 0.5 } })
   local s = session(song)
   local key = s.doc.lanes[1].key
-  T.ok(IA.map_slot(d[2], 2, 7, "Attack"))
+  T.ok(IA.map_slot(d[2], 2, 7))
+  d[2].raw.settle()
   s:idle()
   T.eq(s.doc.lanes[1].name, "Instr. 01 Hive: Attack")
   T.eq(s.doc.lanes[1].key, key, "same lane, same color")

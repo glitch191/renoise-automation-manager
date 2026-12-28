@@ -311,7 +311,7 @@ function IO.create_plugin_lane(song, track_index, pattern_index, device_index, n
   end
   local before = IA.slot_label(info, slot)
   song:describe_undo("Multi Automation: Add lane")
-  local mapped, err = IA.map_slot(dev, slot, number, info.names[number])
+  local mapped, err = IA.map_slot(dev, slot, number)
   if not mapped then return false, err end
   local created, err2 = IO.create_lane(song, track_index, pattern_index, device_index, slot)
   if not created then return false, err2 end

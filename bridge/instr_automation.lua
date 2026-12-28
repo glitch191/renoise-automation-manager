@@ -239,8 +239,9 @@ function A.free_slot(song, track_index, device_index)
 end
 
 -- Map a slot to a plugin parameter (both 1-based). Returns ok, error. The
--- previous mapping is restored when Renoise did not do what was asked.
-function A.map_slot(dev, slot, number, expected_name)
+-- previous mapping is restored when Renoise did not do what was asked. Only
+-- the number can be checked: Renoise renames the slot a moment later.
+function A.map_slot(dev, slot, number)
   local before = dev.active_preset_data
   local tag = "ParameterNumber" .. (slot - 1)
   local after, count = string.gsub(before, "(<" .. tag .. ">)%s*%d+%s*(</" .. tag .. ">)",
@@ -248,7 +249,7 @@ function A.map_slot(dev, slot, number, expected_name)
   after = string.gsub(after, "(<" .. tag .. ">) ", "%1")
   if count ~= 1 then return false, "Slot " .. slot .. " not found in the device data." end
   local ok, err = pcall(function() dev.active_preset_data = after end)
-  if ok and A.numbers(dev)[slot] == number and dev.parameters[slot].name == expected_name then
+  if ok and A.numbers(dev)[slot] == number then
     return true
   end
   pcall(function() dev.active_preset_data = before end)
