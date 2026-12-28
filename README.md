@@ -21,7 +21,7 @@ Each GitHub release has two files in its **Assets** section:
 To verify the download in PowerShell, compare the output with the content of the `.sha256` file:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\com.glitch191.RenoiseAutomationManager-v1.0.0.xrnx
+Get-FileHash -Algorithm SHA256 .\com.glitch191.RenoiseAutomationManager-*.xrnx
 ```
 
 ## Installation
@@ -51,7 +51,7 @@ The window has a toolbar, a legend on the left and the curve canvas.
 **Time modes** (first toolbar menu):
 
 - *Current pattern*: the selected pattern, or the playing one when *Follow* is on and Renoise is playing.
-- *Pattern range*: several sequence positions side by side (From, To, *Song* for the whole song), with pattern separators and numbers. A pattern used more than once in the range is hatched and labelled *alias*; editing it changes every occurrence, and the status line says so. Pattern track aliases are resolved to their source pattern. As in *Pattern + neighbors*, only the current pattern is editable: the others are gray, and a click in one of them selects it in Renoise and makes it the editable one (the range stays the same). The current pattern's header is written in bold.
+- *Pattern range*: several sequence positions side by side (From, To, *Song* for the whole song), with pattern separators and numbers. A pattern used more than once in the range is hatched and labeled *alias*; editing it changes every occurrence, and the status line says so. Pattern track aliases are resolved to their source pattern. As in *Pattern + neighbors*, only the current pattern is editable: the others are gray, and a click in one of them selects it in Renoise and makes it the editable one (the range stays the same). The current pattern's header is written in bold.
 - *Pattern + neighbors*: the current pattern is editable in the center, with 1 to 4 read-only neighbor patterns on each side. Click in a gray neighbor pattern to select it in Renoise: it becomes the editable center (while Renoise plays with *Follow* on, the view stays on the playing pattern).
 
 **Tools:**
@@ -84,7 +84,7 @@ The window has a toolbar, a legend on the left and the curve canvas.
 | Ctrl + plus, Ctrl + minus, Ctrl + 0 | Interface zoom up, down, back to 125 % |
 | Esc | Cancel the gesture, the range or the selection; close the window |
 
-**Context menu** (right-click), modelled on the native Automation editor menu:
+**Context menu** (right-click), modeled on the native Automation editor menu:
 
 - *Cut*, *Copy*, *Paste*: the selected points, or with the Range tool the range of every visible curve.
 - *Paste Continuously*: repeats the clipboard from the mouse position to the end of that pattern.
@@ -95,7 +95,7 @@ The window has a toolbar, a legend on the left and the curve canvas.
 - *Lock Zoom* (keep the time zoom when the shown patterns change), *Zoom Out Fully*, *Zoom To Current* (the current pattern, or the one under the mouse in Pattern range mode).
 - The tools, and the interpolation of the active curve.
 
-The generated curves go from bottom to top; use Flip and Mirror to turn them around. Renoise does not document the exact behaviour of its own menu commands, so these follow their names and may differ in details.
+The generated curves go from bottom to top; use Flip and Mirror to turn them around. Renoise does not document the exact behavior of its own menu commands, so these follow their names and may differ in details.
 
 **Magnet.** Near a pattern start or end (a few pixels), a point you add, move or draw with the Line tool sticks exactly onto the border (the end is the last 1/256 of the last line), and its value sticks to the value of the neighboring pattern at that border, so two patterns can be joined precisely. Hold Shift to turn it off.
 
@@ -191,7 +191,8 @@ core/               pure logic, tested outside Renoise
   render.lua        canvas drawing
   layout.lua        window sizes and zoom
   palette.lua, valuefmt.lua, hittest.lua, tooldata.lua, menugroup.lua
-bridge/             Renoise song access: reading, writing, notifiers, preferences
+bridge/             Renoise song access: reading, writing, notifiers, preferences,
+                    naming of Instr. Automation devices
 ui/app.lua          window, toolbar, legend, settings
 tests/              test runner, Renoise mock, SVG canvas, previews
 scripts/            test, development install, archive build
