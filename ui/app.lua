@@ -1289,8 +1289,8 @@ function App:add_lane_menu()
     self:set_status("Every automatable parameter of this track already has automation in this pattern.")
     return
   end
-  -- one sub menu per device; a device with a long parameter list has two
-  -- views: by the leading words of the names, and by position in the plugin
+  -- one sub menu per device; a device with a long parameter list is split
+  -- further by the leading words of the parameter names
   local function clean(text) return (string.gsub(text, ":", "-")) end
   local per_device, order = {}, {}
   for _, e in ipairs(list) do
@@ -1300,26 +1300,16 @@ function App:add_lane_menu()
       per_device[e.device_index] = d
       order[#order + 1] = e.device_index
     end
-    d[#d + 1] = { name = e.param_name, plain_name = e.plain_name, position = e.position, entry = e }
+    d[#d + 1] = { name = e.param_name, entry = e }
   end
   local entries = {}
   for _, di in ipairs(order) do
-    local items = per_device[di]
-    local function add(view, groups)
-      for _, g in ipairs(groups) do
-        local e = g.item.entry
-        local parts = { string.format("%02d %s", e.device_index, clean(e.device_name)) }
-        if view then parts[2] = view end
-        for _, p in ipairs(g.path) do parts[#parts + 1] = clean(p) end
-        parts[#parts + 1] = clean(g.name or e.param_name)
-        entries[#entries + 1] = { name = table.concat(parts, ":"), invoke = function() self:add_entry(e) end }
-      end
-    end
-    if #items > MenuGroup.MAX_ITEMS then
-      add("By name", MenuGroup.group(items))
-      add("In plugin order", MenuGroup.by_position(items))
-    else
-      add(nil, MenuGroup.group(items))
+    for _, g in ipairs(MenuGroup.group(per_device[di])) do
+      local e = g.item.entry
+      local parts = { string.format("%02d %s", e.device_index, clean(e.device_name)) }
+      for _, p in ipairs(g.path) do parts[#parts + 1] = clean(p) end
+      parts[#parts + 1] = clean(e.param_name)
+      entries[#entries + 1] = { name = table.concat(parts, ":"), invoke = function() self:add_entry(e) end }
     end
   end
   entries[#entries + 1] = { name = "---Move a control to add it", invoke = function() self:start_learn() end }

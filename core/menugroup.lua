@@ -86,33 +86,4 @@ function M.group(items, max)
   return out
 end
 
--- items: list of { position = number, plain_name = string, ... }. Returns
--- a list of { path = { "025 to 048 (Pan to Attack)" }, name = "036 Cutoff",
--- item = item } by position: the parameters of one section of a plugin
--- usually follow each other, so the neighbors tell where a name belongs.
-function M.by_position(items, max)
-  max = max or M.MAX_ITEMS
-  local list, highest = {}, 0
-  for i, it in ipairs(items) do
-    list[i] = { item = it, rank = i }
-    highest = math.max(highest, it.position)
-  end
-  table.sort(list, function(a, b)
-    if a.item.position ~= b.item.position then return a.item.position < b.item.position end
-    return a.rank < b.rank
-  end)
-  local digits = "%0" .. #tostring(highest) .. "d"
-  local out = {}
-  for first = 1, #list, max do
-    local last = math.min(#list, first + max - 1)
-    local a, b = list[first].item, list[last].item
-    local path = { string.format(digits .. " to " .. digits .. " (%s to %s)", a.position, b.position, a.plain_name, b.plain_name) }
-    for i = first, last do
-      local it = list[i].item
-      out[#out + 1] = { path = path, name = string.format(digits .. " %s", it.position, it.plain_name), item = it }
-    end
-  end
-  return out
-end
-
 return M

@@ -426,10 +426,9 @@ T.test("Add lane groups long parameter lists into sub menus", function()
     local menu = env.menus[#env.menus]
     local names = {}
     for _, e in ipairs(menu) do names[e.name] = true end
-    T.ok(names["02 VST3- Shaper:By name:Bypass"], "short items stay at the top")
-    T.ok(names["02 VST3- Shaper:By name:Compressor:Compressor High:Compressor High Env Active"], "grouped by leading words")
-    T.ok(names["02 VST3- Shaper:By name:Compressor:Compressor Mid:Compressor Mid Mix"])
-    T.ok(names["02 VST3- Shaper:In plugin order:01 to 24 (Bypass to Compressor Mid Mix):01 Bypass"], "plugin order")
+    T.ok(names["02 VST3- Shaper:Bypass"], "short items stay in the device menu")
+    T.ok(names["02 VST3- Shaper:Compressor:Compressor High:Compressor High Env Active"], "grouped by leading words")
+    T.ok(names["02 VST3- Shaper:Compressor:Compressor Mid:Compressor Mid Mix"])
   end)
   no_errors()
 end)
