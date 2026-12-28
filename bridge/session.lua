@@ -223,7 +223,7 @@ function S:subscribe_content()
 end
 
 -- The names shown for an Instr. Automation device follow its mapping and
--- the linked instrument.
+-- the instrument it was matched with.
 function S:subscribe_instr_automation(track, structure)
   local obs, song = self.observers, self.song
   local devices, found = track.devices, false
@@ -236,14 +236,15 @@ function S:subscribe_instr_automation(track, structure)
       for i = 1, #params do
         obs:add("content", params[i].name_observable, structure, "parameter name")
       end
-      local index = IA.instrument_index(dev)
-      local instrument = index and song.instruments[index]
-      if instrument then
-        obs:add("content", instrument.name_observable, structure, "instrument name")
-      end
     end
   end
-  if found then obs:add("content", song.instruments_observable, structure, "instruments") end
+  if not found then return end
+  obs:add("content", song.instruments_observable, structure, "instruments")
+  for i = 1, #song.instruments do
+    local instrument = song.instruments[i]
+    obs:add("content", instrument.name_observable, structure, "instrument name")
+    obs:add("content", instrument.plugin_properties.plugin_device_observable, structure, "instrument plugin")
+  end
 end
 
 --------------------------------------------------------------------------------
@@ -292,22 +293,23 @@ end
 
 -- Key of the lane matching the parameter selected in the native Automation
 -- editor. Renoise DeviceParameter and AudioDevice objects cannot be compared
--- with ==, so the match uses the device (path and label) and the parameter
--- name, on the selected track only. Several lanes can match (two slots of an
--- Instr. Automation device mapped to the same parameter): the active one is
--- preferred, and the second result is true.
+-- with ==, so the match uses the device (path, display name, and mapping
+-- of an Instr. Automation device) and the parameter name, on the selected
+-- track only. Several lanes can match (slots with the same name): the active
+-- one is preferred, and the second result is true.
 function S:selected_lane_key()
   local song, doc = self.song, self.doc
   if not doc or song.selected_track_index ~= doc.track_index then return nil end
   local param = song.selected_automation_parameter
   local dev = song.selected_automation_device
   if not param or not dev then return nil end
-  local path, dname, pname = dev.device_path, IA.device_label(song, dev), param.name
+  local path, dname, pname = dev.device_path, dev.display_name, param.name
   local found, count = nil, 0
   for i = 1, #doc.lanes do
     local lane = doc.lanes[i]
     local p, d = IO.lane_param(song, doc, lane)
-    if p and d and d.device_path == path and p.name == pname and IA.device_label(song, d) == dname then
+    if p and d and d.device_path == path and d.display_name == dname and p.name == pname
+      and (not IA.is(d) or IA.same_mapping(d, dev)) then
       count = count + 1
       if not found or lane.key == self.active_key then found = lane.key end
     end
@@ -421,22 +423,42 @@ function S:target_pattern()
   return segs[1] and segs[1].pattern
 end
 
+-- entry: one item of IO.addable_params. Returns ok, error or nil, message.
+function S:add_entry(e)
+  if not e.plugin_param then return self:add_lane(e.device_index, e.param_index, e.key) end
+  local pattern = self:target_pattern()
+  if not pattern then return false, "No pattern." end
+  local ti = self:track_index()
+  self.writing = true
+  local ok, err, slot, message = IO.create_plugin_lane(self.song, ti, pattern, e.device_index, e.plugin_param)
+  self.writing = false
+  if not ok then return false, err end
+  local key = IO.key_at(self.song, ti, e.device_index, slot)
+  self:show_added(key)
+  return true, nil, message
+end
+
 function S:add_lane(device_index, param_index, key)
   local pattern = self:target_pattern()
   if not pattern then return false, "No pattern." end
   self.writing = true
   local ok, err = IO.create_lane(self.song, self:track_index(), pattern, device_index, param_index)
   self.writing = false
-  if ok then
-    -- shown even while empty (Renoise does not count it as automated yet)
-    self.added_keys = self.added_keys or {}
-    self.added_keys[key] = true
-    self:track_data().active = key
-    self.td_changed = true
-    self:rebuild("lane added")
-    self:set_active(key)
-  end
+  if ok then self:show_added(key) end
   return ok, err
+end
+
+function S:show_added(key)
+  -- shown even while empty (Renoise does not count it as automated yet)
+  self.added_keys = self.added_keys or {}
+  self.added_keys[key] = true
+  local td = self:track_data()
+  td.active = key
+  td.hidden[key] = nil -- a slot can have been hidden for another parameter
+  self.active_key = key
+  self.td_changed = true
+  self:rebuild("lane added")
+  self:set_active(key)
 end
 
 -- Global time of the playhead in the current timeline, or nil.

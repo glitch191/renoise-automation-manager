@@ -1,27 +1,27 @@
 local M = require "tests.mock_renoise"
 local IO = require "bridge.song_io"
+local IA = require "bridge.instr_automation"
 local S = require "bridge.session"
 local F = require "core.valuefmt"
 
 local PATH = "Audio/Effects/Native/*Instr. Automation"
+-- 7 parameters, two of them named Cutoff, on devices with 4 slots
+local HIVE = { "Output", "Mode", "Cutoff", "Glide", "Resonance", "Cutoff", "Attack" }
 
-local function preset(index)
-  return "<DeviceSlot><LinkedInstrument>" .. index .. "</LinkedInstrument></DeviceSlot>"
-end
-
--- Two Instr. Automation devices on one track, linked to two instruments
--- holding the same plugin. Slot 3 repeats slot 1, slot 4 is not mapped.
-local function make()
-  local devs = {}
-  for i = 1, 2 do
-    devs[i] = M.device(PATH, "*Instr. Automation",
-      { M.param("Cutoff"), M.param("Drive"), M.param("Cutoff"), M.param("") })
-    devs[i].active_preset_data = preset(i - 1)
+local function make(opts)
+  opts = opts or {}
+  local devs = { M.device("Audio/Effects/Native/Mixer", "Mixer", { M.param("Pan") }) }
+  for _, mapping in ipairs(opts.mappings or { { 1, 2, 3, 4 } }) do
+    devs[#devs + 1] = M.instr_automation(HIVE, mapping)
   end
   local song = M.song({
     tracks = { { name = "Synth", devices = devs } },
-    patterns = { 16 }, sequence = { 1 },
-    instruments = { "Bass", "Lead", "Pad" },
+    patterns = { 16, 16 }, sequence = { 1, 2 },
+    instruments = opts.instruments or {
+      { name = "Drums" },
+      { name = "VST3: Hive (Program 0)", plugin = "Hive", params = HIVE },
+      { name = "Trinity", plugin = "Trinity", params = { "Low", "High" } },
+    },
   })
   return song, devs
 end
@@ -33,70 +33,114 @@ local function session(song)
   return s
 end
 
-T.test("instr automation: lanes show the instrument, the slot and percentages", function()
+local function find(list, name)
+  for _, e in ipairs(list) do if e.param_name == name then return e end end
+end
+
+T.test("instr automation: Add lane lists every plugin parameter once", function()
   local song, d = make()
-  for _, i in ipairs({ 1, 2, 4 }) do M.automate(song, 1, 1, d[1].parameters[i], { { 1, 0.5 } }) end
   M.automate(song, 1, 1, d[2].parameters[2], { { 1, 0.5 } })
-  local lanes = session(song).doc.lanes
-  T.eq(lanes[1].name, "Instr. 00 Bass: Cutoff (slot 1)")
-  T.eq(lanes[2].name, "Instr. 00 Bass: Drive")
-  T.eq(lanes[3].name, "Instr. 00 Bass: Slot 4")
-  T.eq(lanes[4].name, "Instr. 01 Lead: Drive")
+  local list = IO.addable_params(song, 1, 1)
+  local names = {}
+  for _, e in ipairs(list) do if e.device_index == 2 then names[#names + 1] = e.param_name end end
+  table.sort(names)
+  T.eq(names, { "Attack", "Cutoff (3)", "Cutoff (6)", "Glide", "Output", "Resonance" })
+  T.eq(find(list, "Resonance").plugin_param, 5)
+  T.eq(find(list, "Glide").param_index, 4, "already on a slot")
+  T.eq(find(list, "Glide").device_name, "Instr. 01 Hive")
+end)
+
+T.test("instr automation: adding an unmapped parameter maps a free slot in one step", function()
+  local song, d = make()
+  M.automate(song, 2, 1, d[2].parameters[4], { { 1, 0.5 } }) -- used in another pattern
+  song.commands = { { 1, "13" }, { 1, "04" } }              -- device 1, slot 3
+  local s = session(song)
+  local reads, writes, undo = M.stats.value_reads, M.stats.value_writes, #song._undo
+  local ok, err, message = s:add_entry(find(IO.addable_params(song, 1, 1), "Resonance"))
+  T.ok(ok, err)
+  T.eq(IA.numbers(d[2]), { 1, 5, 3, 4 }, "slot 2: the last one not in use")
+  T.eq(s:lane(s.active_key).name, "Instr. 01 Hive: Resonance")
+  T.eq(message, "Slot 2 of Instr. 01 Hive now drives Resonance (before: Mode).")
+  T.ok(song.patterns[1].tracks[1]:find_automation(d[2].parameters[2]))
+  for i = undo + 1, #song._undo do T.eq(song._undo[i].desc, "Multi Automation: Add lane") end
+  T.eq(M.stats.value_reads, reads, "no parameter value read")
+  T.eq(M.stats.value_writes, writes, "no parameter value written")
+end)
+
+T.test("instr automation: slots in use are never mapped to something else", function()
+  local song, d = make()
+  M.automate(song, 1, 1, d[2].parameters[1], { { 1, 0.5 } })
+  d[2].parameters[2].is_midi_mapped = true
+  d[2].parameters[3].show_in_mixer = true
+  song.patterns[2].tracks[1]:create_automation(d[2].parameters[4]) -- empty
+  local s = session(song)
+  local ok, err = s:add_entry(find(IO.addable_params(song, 1, 1), "Attack"))
+  T.ok(not ok and string.find(err, "in use", 1, true))
+  T.eq(IA.numbers(d[2]), { 1, 2, 3, 4 })
+end)
+
+T.test("instr automation: a refused mapping is reported and changes nothing", function()
+  local song, d = make()
+  local s = session(song)
+  d[2].raw.refuse = true
+  local ok = s:add_entry(find(IO.addable_params(song, 1, 1), "Attack"))
+  T.ok(not ok)
+  T.eq(IA.numbers(d[2]), { 1, 2, 3, 4 })
+  T.eq(#song.patterns[1].tracks[1].automation, 0)
+end)
+
+T.test("instr automation: names with one, several or no matching instrument", function()
+  local hive = { name = "VST3: Hive (Program 0)", plugin = "Hive", params = HIVE }
+  local function first(instruments, display)
+    local song, d = make({ instruments = instruments })
+    if display then d[2].display_name = display end
+    M.automate(song, 1, 1, d[2].parameters[3], { { 1, 0.5 } })
+    local lane = session(song).doc.lanes[1]
+    T.eq(lane.info.percent, true)
+    return lane.name
+  end
+  T.eq(first({ hive }), "Instr. 00 Hive: Cutoff (3)")
+  T.eq(first({ hive, hive }), "Instr. Hive: Cutoff (3)", "same plugin twice: no number")
+  T.eq(first({ { name = "Drums" } }), "*Instr. Automation: Cutoff")
+  T.eq(first({ hive }, "My synth"), "My synth: Cutoff (3)")
   T.eq(F.value({ name = "Mix", device_path = PATH, value_min = 0, value_max = 1, percent = true }, 0.5), "50.0 %")
-  T.eq(lanes[1].info.percent, true)
 end)
 
-T.test("instr automation: a renamed or unlinked device keeps its own name", function()
-  local song, d = make()
-  M.automate(song, 1, 1, d[1].parameters[2], { { 1, 0.5 } })
-  M.automate(song, 1, 1, d[2].parameters[2], { { 1, 0.5 } })
-  d[1].display_name = "My synth"
-  d[2].active_preset_data = preset(-1)
-  local lanes = session(song).doc.lanes
-  T.eq(lanes[1].name, "My synth: Drive")
-  T.eq(lanes[2].name, "*Instr. Automation: Drive")
-end)
-
-T.test("instr automation: Add lane leaves out slots without a parameter", function()
-  local song = make()
+T.test("instr automation: without an instrument the slots stay available", function()
+  local song = make({ instruments = {}, mappings = { { 1, 3, 3, 99 } } })
   local list, unmapped = IO.addable_params(song, 1, 1)
-  T.eq(#list, 6)
-  T.eq(unmapped, 2)
-  T.eq(list[3].param_name, "Cutoff (slot 3)")
-  T.eq(list[4].device_name, "Instr. 01 Lead")
+  T.eq(unmapped, 1, "blank slot left out")
+  T.ok(find(list, "Output") and find(list, "Cutoff (slot 2)") and find(list, "Cutoff (slot 3)"))
 end)
 
 T.test("instr automation: names follow the mapping and the instrument", function()
   local song, d = make()
-  local p = d[1].parameters[2]
-  M.automate(song, 1, 1, p, { { 1, 0.5 } })
+  M.automate(song, 1, 1, d[2].parameters[2], { { 1, 0.5 } })
   local s = session(song)
   local key = s.doc.lanes[1].key
-  p.name = "Resonance"
-  p.name_observable:fire()
+  T.ok(IA.map_slot(d[2], 2, 7, "Attack"))
   s:idle()
-  T.eq(s.doc.lanes[1].name, "Instr. 00 Bass: Resonance")
+  T.eq(s.doc.lanes[1].name, "Instr. 01 Hive: Attack")
   T.eq(s.doc.lanes[1].key, key, "same lane, same color")
-  song.instruments[1].name = "Sub"
-  song.instruments[1].name_observable:fire()
+  song.instruments[2].name = "Bass"
+  song.instruments[2].name_observable:fire()
   s:idle()
-  T.eq(s.doc.lanes[1].name, "Instr. 00 Sub: Resonance")
+  T.eq(s.doc.lanes[1].name, "Instr. 01 Bass: Attack")
 end)
 
-T.test("instr automation: the selection finds the right device and slot", function()
-  local song, d = make()
-  for i = 1, 2 do
-    M.automate(song, 1, 1, d[i].parameters[1], { { 1, 0.5 } })
-    M.automate(song, 1, 1, d[i].parameters[3], { { 1, 0.5 } })
-  end
+T.test("instr automation: the selection finds the device, twins keep the active one", function()
+  local song, d = make({ mappings = { { 1, 2, 3, 4 }, { 1, 2, 6, 3 }, { 1, 2, 3, 4 } } })
+  for i = 2, 4 do M.automate(song, 1, 1, d[i].parameters[3], { { 1, 0.5 } }) end
+  M.automate(song, 1, 1, d[3].parameters[4], { { 1, 0.5 } })
   local s = session(song)
-  song:select_param(d[2].parameters[1])
+  song:select_param(d[3].parameters[3])
   s:idle()
-  T.eq(s.active_key, IO.lane_key(PATH, 2, 1), "same names on another instrument")
-  local twin = IO.lane_key(PATH, 2, 3)
-  s:set_active(twin)
-  T.ok(rawequal(song.selected_automation_parameter, d[2].parameters[3]), "selected in Renoise")
-  s.dirty.structure = true
-  s:idle()
-  T.eq(s.active_key, twin, "kept after a rebuild")
+  T.eq(s.active_key, IO.lane_key(PATH, 2, 3), "other mapping, other device")
+  for _, key in ipairs({ IO.lane_key(PATH, 2, 4), IO.lane_key(PATH, 3, 3) }) do
+    s:set_active(key)
+    s.dirty.structure = true
+    s:idle()
+    T.eq(s.active_key, key, "kept after a rebuild")
+  end
+  T.ok(rawequal(song.selected_automation_parameter, d[4].parameters[3]), "selected in Renoise")
 end)

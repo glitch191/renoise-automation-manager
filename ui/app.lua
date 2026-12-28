@@ -1239,12 +1239,13 @@ function App:add_lane_menu()
       entries[#entries + 1] = {
         name = table.concat(parts, ":"),
         invoke = function()
-          local ok, err = session:add_lane(e.device_index, e.param_index, e.key)
+          local ok, err, message = session:add_entry(e)
           if not ok then
             self:set_status("Could not add lane: " .. tostring(err))
           else
-            self.editor:set_active(e.key)
+            self.editor:set_active(session.active_key)
             self:refresh_all()
+            if message then self:set_status(message) end
           end
         end,
       }

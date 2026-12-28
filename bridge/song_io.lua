@@ -58,6 +58,16 @@ local function each_param(track, fn)
   end
 end
 
+-- Lane key of a parameter given by its device and parameter index.
+function IO.key_at(song, track_index, device_index, param_index)
+  local devices = song.tracks[track_index].devices
+  local path, occ = devices[device_index].device_path, 0
+  for i = 1, device_index do
+    if devices[i].device_path == path then occ = occ + 1 end
+  end
+  return IO.lane_key(path, occ, param_index)
+end
+
 local function info_of(dev, param)
   return {
     name = param.name,
@@ -67,6 +77,13 @@ local function info_of(dev, param)
     value_quantum = param.value_quantum,
     percent = IA.is(dev), -- the slots drive plugin parameters
   }
+end
+
+-- Lane name. about caches the description of each device for one build.
+local function info_label(about, song, dev, di, param, pidx)
+  about[di] = about[di] or IA.describe(song, dev)
+  local info = about[di]
+  return info.label .. ": " .. (info.is and IA.slot_label(info, pidx) or param.name)
 end
 
 -- Build the editor document for a track over the given timeline entries.
@@ -90,7 +107,7 @@ function IO.build_doc(song, track_index, entries, td_track, editable, extra_keys
     end
   end
 
-  local keys = {}
+  local keys, about = {}, {}
   each_param(track, function(dev, di, occ, param, pidx)
     if param.is_automated or (extra_keys and extra_keys[IO.lane_key(dev.device_path, occ, pidx)]) then
       local lane = nil
@@ -103,7 +120,7 @@ function IO.build_doc(song, track_index, entries, td_track, editable, extra_keys
           if not lane then
             lane = {
               key = IO.lane_key(dev.device_path, occ, pidx),
-              name = IA.device_label(song, dev) .. ": " .. IA.param_label(dev, param, pidx),
+              name = info_label(about, song, dev, di, param, pidx),
               device_index = di, param_index = pidx,
               info = info_of(dev, param),
               data = {},
@@ -234,29 +251,73 @@ function IO.apply_commit(song, doc, commit)
 end
 
 -- Automatable parameters of a track without automation in the given pattern,
--- grouped by device for the Add lane menu. Slots of an Instr. Automation
--- device that are mapped to nothing are left out; their number is the second
--- result.
+-- grouped by device for the Add lane menu. An Instr. Automation device lists
+-- every parameter of the instrument plugin: entries that are not on a slot
+-- yet have plugin_param instead of param_index and key. Slots mapped to
+-- nothing are left out; their number is the second result.
 function IO.addable_params(song, track_index, pattern_index)
   local track = song.tracks[track_index]
   local pattern = song.patterns[pattern_index]
   if not track or not pattern then return {}, 0 end
   local pt = pattern.tracks[track_index]
-  local out, labels, unmapped = {}, {}, 0
+  local out, about, unmapped = {}, {}, 0
+  local function add_plugin_params(info, di)
+    local slot_of = {}
+    for slot = #info.slots, 1, -1 do
+      local n = info.numbers[slot]
+      if n and info.names[n] == info.slots[slot] then slot_of[n] = slot end
+    end
+    for n = 1, #info.names do
+      if not IA.is_blank(info.names[n]) and not slot_of[n] then
+        out[#out + 1] = {
+          device_name = info.label, device_index = di, plugin_param = n,
+          param_name = IA.plugin_label(info, n),
+        }
+      end
+    end
+  end
   each_param(track, function(dev, di, occ, param, pidx)
+    local info = about[di]
+    if not info then
+      info = IA.describe(song, dev)
+      about[di] = info
+      if info.names then add_plugin_params(info, di) end
+    end
     if param.is_automatable and not pt:find_automation(param) then
-      if IA.is(dev) and IA.is_blank(param.name) then
+      if info.is and IA.is_blank(param.name) then
         unmapped = unmapped + 1
         return
       end
-      labels[di] = labels[di] or IA.device_label(song, dev)
       out[#out + 1] = {
-        device_name = labels[di], device_index = di, param_index = pidx,
-        param_name = IA.param_label(dev, param, pidx), key = IO.lane_key(dev.device_path, occ, pidx),
+        device_name = info.label, device_index = di, param_index = pidx,
+        param_name = info.is and IA.slot_label(info, pidx) or param.name, key = IO.lane_key(dev.device_path, occ, pidx),
       }
     end
   end)
   return out, unmapped
+end
+
+-- Create the automation of a plugin parameter that is on no slot of an
+-- Instr. Automation device yet: maps a free slot to it first, in the same
+-- undo step. Returns ok, error or nil, slot, message.
+function IO.create_plugin_lane(song, track_index, pattern_index, device_index, number)
+  local track = song.tracks[track_index]
+  local dev = track and track.devices[device_index]
+  local info = dev and IA.describe(song, dev)
+  if not info or not info.names or not info.names[number] then return false, "Parameter not found." end
+  local ok, slot = pcall(IA.free_slot, song, track_index, device_index)
+  if not ok then return false, tostring(slot) end
+  if not slot then
+    return false, "all the slots of this Instr. Automation device are in use. Add another one to the track."
+  end
+  local before = IA.slot_label(info, slot)
+  song:describe_undo("Multi Automation: Add lane")
+  local mapped, err = IA.map_slot(dev, slot, number, info.names[number])
+  if not mapped then return false, err end
+  local created, err2 = IO.create_lane(song, track_index, pattern_index, device_index, slot)
+  if not created then return false, err2 end
+  return true, nil, slot, string.format("Slot %d of %s now drives %s (before: %s).",
+    slot, info.label, IA.plugin_label(info, number), before)
 end
 
 function IO.create_lane(song, track_index, pattern_index, device_index, param_index)
